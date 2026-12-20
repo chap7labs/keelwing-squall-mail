@@ -1,25 +1,12 @@
-import { activeTargetDistanceM, getActiveTarget } from '../engine/math.js';
-import {
-  clamp,
-  faceNormal,
-  foggedColor,
-  hexToRgb,
-  mixRgb,
-  projectPoint,
-  projectPoly,
-  shadeRgb,
-  sunVector,
-} from './projection3d.js';
+import { activeTargetDistanceM, getActiveTarget } from '../engine/sortieState.js';
+import { clamp, faceNormal, foggedColor, hexToRgb, mixRgb, projectPoint, projectPoly, shadeRgb, sunVector } from './projection3d.js';
 
 function drawWaveLine(ctx, vp, x, z, len, rx, rz, col) {
   const p0 = projectPoint(vp, x - rx * len, 0.08, z - rz * len, 2);
   const p1 = projectPoint(vp, x + rx * len, 0.08, z + rz * len, 2);
   if (!p0 || !p1) return;
   ctx.strokeStyle = col;
-  ctx.beginPath();
-  ctx.moveTo(p0.x, p0.y);
-  ctx.lineTo(p1.x, p1.y);
-  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
 }
 
 export function renderOceanSurface(ctx, vp, session, fogRgb) {
@@ -139,19 +126,13 @@ export function queueSeaArches(queue, vp, session, fogRgb) {
 }
 
 function fillCircle(ctx, x, y, r, style) {
-  ctx.fillStyle = style;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = style; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }
 
 function quadPath(ctx, pts, fill) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
+  ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-  ctx.closePath();
-  ctx.fill();
+  ctx.closePath(); ctx.fill();
 }
 
 export function queueLighthouses(queue, vp, session, fogRgb) {
@@ -277,15 +258,10 @@ export function queueRescueRafts(queue, vp, session) {
 }
 
 function drawDistPill(ctx, x, y, text, border) {
-  ctx.font = '700 11px ui-monospace, Consolas, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(20,35,46,0.78)';
-  ctx.fillRect(x - 28, y - 10, 56, 16);
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x - 28, y - 10, 56, 16);
-  ctx.fillStyle = '#fff0c7';
-  ctx.fillText(text, x, y + 2);
+  ctx.font = '700 11px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(20,35,46,0.78)'; ctx.fillRect(x - 28, y - 10, 56, 16);
+  ctx.strokeStyle = border; ctx.lineWidth = 1; ctx.strokeRect(x - 28, y - 10, 56, 16);
+  ctx.fillStyle = '#fff0c7'; ctx.fillText(text, x, y + 2);
 }
 
 export function queueTargetRings(queue, vp, session) {

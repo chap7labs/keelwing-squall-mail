@@ -1,6 +1,7 @@
 import { getCameraBasis } from '../engine/cameraRig.js';
 import { computeFuelRangeM } from '../engine/flightPhysics.js';
-import { clamp, getActiveTarget } from '../engine/math.js';
+import { clamp } from '../engine/math.js';
+import { getActiveTarget } from '../engine/sortieState.js';
 import { queueChaseAircraft, queueWaterShadowAndWake, renderCockpitInterior } from './aircraftModel.js';
 import { createViewport, DrawQueue, makeFogColor, mixHex, projectPoint } from './projection3d.js';
 import { queueClouds, queueSquallWall, renderScreenWeatherFX, renderSkyAndHorizon } from './skyWeather.js';
@@ -126,51 +127,72 @@ export function renderBiomeThumb(canvas, biome) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width, h = canvas.height, hy = Math.round(h * 0.56), k = h / 68;
-  const poly = (pts, fill) => {
+  const poly = (pts, fill, stroke = null) => {
     ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
     ctx.closePath(); ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); }
   };
 
   const sky = ctx.createLinearGradient(0, 0, 0, hy);
-  sky.addColorStop(0, biome.skyTop); sky.addColorStop(1, biome.skyHorizon);
+  sky.addColorStop(0, biome.skyTop);
+  sky.addColorStop(0.55, mixHex(biome.skyTop, biome.skyHorizon, 0.52));
+  sky.addColorStop(1, biome.skyHorizon);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
 
-  const sx = w * 0.68, sy = hy * 0.58, sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 28 * k);
-  sg.addColorStop(0, '#fff9df'); sg.addColorStop(0.4, biome.sunColor); sg.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 28 * k, 0, Math.PI * 2); ctx.fill();
+  const sx = w * 0.68, sy = hy * 0.54, sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34 * k);
+  sg.addColorStop(0, '#fffce6'); sg.addColorStop(0.35, biome.sunColor); sg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 34 * k, 0, Math.PI * 2); ctx.fill();
+
+  for (const [cx0, cy0, rx, ry] of [[w * 0.24, hy * 0.34, 24, 7 * k], [w * 0.34, hy * 0.28, 17, 5.5 * k], [w * 0.82, hy * 0.3, 19, 5 * k]]) {
+    ctx.fillStyle = biome.cloudShade; ctx.beginPath(); ctx.ellipse(cx0 + 2, cy0 + 2.5, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = biome.cloudColor; ctx.beginPath(); ctx.ellipse(cx0, cy0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   const sea = ctx.createLinearGradient(0, hy, 0, h);
   sea.addColorStop(0, biome.waterShallow); sea.addColorStop(1, biome.waterDeep);
   ctx.fillStyle = sea; ctx.fillRect(0, hy, w, h - hy);
 
-  ctx.strokeStyle = mixHex(biome.sunColor, biome.waterFoam, 0.35, 0.55); ctx.lineWidth = 1.7;
-  for (let i = 0; i < 5; i++) {
-    const yy = hy + (6 + i * 6.5) * k, sp = (18 + i * 9) * k;
+  ctx.strokeStyle = mixHex(biome.sunColor, '#fff6cf', 0.4, 0.78); ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const yy = hy + (5 + i * 5.2) * k, sp = (16 + i * 9.5) * k;
     ctx.beginPath(); ctx.moveTo(sx - sp * 0.5, yy); ctx.lineTo(sx + sp * 0.5, yy); ctx.stroke();
   }
 
-  const st = biome.terrainStyle;
+  const st = biome.terrainStyle, ink = '#162636';
   if (st === 'basalt') {
-    ctx.fillStyle = biome.cliffShade; ctx.fillRect(14, hy - 28 * k, 13, 30 * k); ctx.fillRect(48, hy - 28 * k, 13, 30 * k); ctx.fillRect(10, hy - 34 * k, 56, 9 * k);
-    ctx.fillStyle = biome.cliffBase; ctx.fillRect(w - 42, hy - 38 * k, 22, 40 * k);
+    poly([[14, hy + 2], [14, hy - 28 * k], [27, hy - 28 * k], [27, hy + 2]], biome.cliffShade, ink);
+    poly([[48, hy + 2], [48, hy - 28 * k], [61, hy - 28 * k], [61, hy + 2]], biome.cliffBase, ink);
+    poly([[10, hy - 27 * k], [10, hy - 35 * k], [66, hy - 35 * k], [66, hy - 27 * k]], biome.cliffRim, ink);
+    poly([[w - 46, hy + 2], [w - 44, hy - 38 * k], [w - 30, hy - 38 * k], [w - 24, hy + 2]], biome.cliffBase, ink);
   } else if (st === 'glacier') {
-    poly([[10, hy + 2], [18, hy - 22 * k], [66, hy - 22 * k], [74, hy + 2]], biome.cliffBase);
-    ctx.fillStyle = biome.capColor; ctx.fillRect(18, hy - 26 * k, 48, 5 * k);
+    poly([[8, hy + 2], [18, hy - 24 * k], [42, hy - 24 * k], [45, hy + 2]], biome.cliffBase, ink);
+    poly([[42, hy - 24 * k], [66, hy - 24 * k], [76, hy + 2], [45, hy + 2]], biome.cliffShade, ink);
+    poly([[18, hy - 24 * k], [24, hy - 29 * k], [62, hy - 29 * k], [66, hy - 24 * k]], biome.capColor, ink);
   } else if (st === 'atoll') {
-    ctx.fillStyle = biome.cliffBase; ctx.beginPath(); ctx.ellipse(46, hy + 1, 34, 7 * k, 0, Math.PI, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = biome.capColor; ctx.beginPath(); ctx.ellipse(46, hy - 3 * k, 22, 7 * k, 0, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = biome.cliffRim; ctx.beginPath(); ctx.ellipse(48, hy + 1, 36, 8 * k, 0, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = biome.capColor; ctx.beginPath(); ctx.ellipse(48, hy - 3 * k, 23, 8 * k, 0, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.stroke();
   } else {
-    poly([[0, hy + 2], [28, hy - 34 * k], [62, hy + 2]], biome.cliffShade);
-    poly([[26, hy + 2], [54, hy - 25 * k], [88, hy + 2]], biome.cliffBase);
-    poly([[19, hy - 21 * k], [28, hy - 34 * k], [37, hy - 20 * k]], biome.capColor);
+    poly([[0, hy + 2], [28, hy - 36 * k], [40, hy + 2]], biome.cliffBase, ink);
+    poly([[28, hy - 36 * k], [62, hy + 2], [40, hy + 2]], biome.cliffShade, ink);
+    poly([[26, hy + 2], [54, hy - 26 * k], [72, hy + 2]], biome.cliffBase, ink);
+    poly([[54, hy - 26 * k], [88, hy + 2], [72, hy + 2]], biome.cliffShade, ink);
+    poly([[18, hy - 21 * k], [28, hy - 36 * k], [38, hy - 20 * k]], biome.capColor, ink);
   }
 
   const lx = w - 28, ly = hy + 2;
-  poly([[lx - 20, ly], [lx - 7, ly - 10 * k], [lx + 16, ly - 8 * k], [lx + 26, ly]], biome.cliffShade);
+  poly([[lx - 20, ly], [lx - 7, ly - 10 * k], [lx + 16, ly - 8 * k], [lx + 26, ly]], biome.cliffShade, ink);
   for (let b = 0; b < 4; b++) {
     ctx.fillStyle = b % 2 === 0 ? biome.lighthouseColor : '#f5efe2';
-    ctx.fillRect(lx - 3.5, ly - (14 + b * 5.2) * k, 7, 5.4 * k);
+    ctx.fillRect(lx - 4, ly - (14 + b * 5.2) * k, 8, 5.4 * k);
   }
-  ctx.fillStyle = biome.beaconColor; ctx.beginPath(); ctx.arc(lx, ly - 32 * k, 3 * k, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+  ctx.strokeRect(lx - 4, ly - 29.6 * k, 8, 21.6 * k);
+  const by = ly - 32 * k;
+  const lg = ctx.createRadialGradient(lx, by, 1, lx, by, 12 * k);
+  lg.addColorStop(0, '#fff9d6'); lg.addColorStop(0.4, biome.beaconColor); lg.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, by, 12 * k, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff9d6'; ctx.beginPath(); ctx.arc(lx, by, 2.8 * k, 0, Math.PI * 2); ctx.fill();
 }

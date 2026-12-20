@@ -109,91 +109,47 @@ export function checkWorldCollisions(aircraft, world, squall, airframe, damage, 
   if (floatTipY <= 1.2 && absBankDeg >= 12 && damage.cooldownSec <= 0) {
     const sideZone = bankDeg >= 0 ? 'rightFloat' : 'leftFloat';
     const loss = clamp(Math.round(10 + (absBankDeg - 12) * 0.9 + sinkFpm / 140), 10, 26);
-    damage.floatSparkTimer = 1.0;
-    damage.splashTimer = 1.0;
-    aircraft.vy = Math.max(aircraft.vy, 3.4);
-    aircraft.y = Math.max(aircraft.y, 3.2);
-    aircraft.roll *= 0.6;
-    applyDamage(
-      damage,
-      airframe,
-      sideZone,
-      loss,
-      `GRAZED FLOAT · -${loss}% HULL · SINK ${Math.round(sinkFpm)} FPM / BANK ${Math.round(absBankDeg)}°`,
-    );
+    damage.floatSparkTimer = 1.0; damage.splashTimer = 1.0;
+    aircraft.vy = Math.max(aircraft.vy, 3.4); aircraft.y = Math.max(aircraft.y, 3.2); aircraft.roll *= 0.6;
+    applyDamage(damage, airframe, sideZone, loss, `GRAZED FLOAT · -${loss}% HULL · SINK ${Math.round(sinkFpm)} FPM / BANK ${Math.round(absBankDeg)}°`);
     return { event: 'graze', landing: null };
   }
 
-  // Water contact check
   if (aircraft.y <= 1.6) {
-    const inRunway = isInsideHarborRunway(aircraft, world.harborRunway);
-    if (inRunway && sinkFpm < 560 && absBankDeg < 15) {
-      aircraft.y = 1.2;
-      aircraft.vy = 0;
-      aircraft.onWater = true;
-      damage.splashTimer = 0.8;
-      const landing = gradeWaterLanding(aircraft, world.harborRunway, damage);
-      return { event: 'landed', landing };
+    if (isInsideHarborRunway(aircraft, world.harborRunway) && sinkFpm < 560 && absBankDeg < 15) {
+      aircraft.y = 1.2; aircraft.vy = 0; aircraft.onWater = true; damage.splashTimer = 0.8;
+      return { event: 'landed', landing: gradeWaterLanding(aircraft, world.harborRunway, damage) };
     }
     if (damage.cooldownSec <= 0) {
       const loss = sinkFpm > 460 || absBankDeg > 13 ? 18 : 8;
-      damage.floatSparkTimer = 0.85;
-      damage.splashTimer = 1.0;
-      aircraft.vy = Math.max(3.6, Math.abs(aircraft.vy) * 0.45);
-      aircraft.y = 2.4;
-      applyDamage(
-        damage,
-        airframe,
-        'hull',
-        loss,
-        `ROUGH WAVE STRIKE · -${loss}% HULL · SINK ${Math.round(sinkFpm)} FPM / BANK ${Math.round(absBankDeg)}°`,
-      );
+      damage.floatSparkTimer = 0.85; damage.splashTimer = 1.0;
+      aircraft.vy = Math.max(3.6, Math.abs(aircraft.vy) * 0.45); aircraft.y = 2.4;
+      applyDamage(damage, airframe, 'hull', loss, `ROUGH WAVE STRIKE · -${loss}% HULL · SINK ${Math.round(sinkFpm)} FPM / BANK ${Math.round(absBankDeg)}°`);
       return { event: 'wave-strike', landing: null };
     }
   }
 
-  // Coastal headland & iceberg collision check
   if (damage.cooldownSec <= 0 && world?.terrainFeatures?.length) {
-    for (let i = 0; i < world.terrainFeatures.length; i++) {
-      const f = world.terrainFeatures[i];
-      const dx = aircraft.x - f.x;
-      const dz = aircraft.z - f.z;
-      const dist = Math.hypot(dx, dz);
-      const hitRadius = f.radius * 0.82 + 6;
+    for (const f of world.terrainFeatures) {
+      const dx = aircraft.x - f.x, dz = aircraft.z - f.z, dist = Math.hypot(dx, dz), hitRadius = f.radius * 0.82 + 6;
       if (dist < hitRadius && aircraft.y < f.height + 3) {
-        const nx = dx / Math.max(0.1, dist);
-        const nz = dz / Math.max(0.1, dist);
-        aircraft.x = f.x + nx * (hitRadius + 4);
-        aircraft.z = f.z + nz * (hitRadius + 4);
-        aircraft.y = Math.max(aircraft.y, f.height * 0.45);
-        aircraft.vy = Math.max(aircraft.vy, 4.5);
+        const nx = dx / Math.max(0.1, dist), nz = dz / Math.max(0.1, dist);
+        aircraft.x = f.x + nx * (hitRadius + 4); aircraft.z = f.z + nz * (hitRadius + 4);
+        aircraft.y = Math.max(aircraft.y, f.height * 0.45); aircraft.vy = Math.max(aircraft.vy, 4.5);
         const loss = f.kind === 'iceberg' ? 22 : 26;
         damage.floatSparkTimer = 1.0;
-        applyDamage(
-          damage,
-          airframe,
-          aircraft.roll >= 0 ? 'rightWing' : 'leftWing',
-          loss,
-          `${f.kind === 'iceberg' ? 'ICEBERG' : 'CLIFF'} IMPACT · -${loss}% HULL · ALT ${Math.round(aircraft.altitudeFt)} FT`,
-        );
+        applyDamage(damage, airframe, aircraft.roll >= 0 ? 'rightWing' : 'leftWing', loss,
+          `${f.kind === 'iceberg' ? 'ICEBERG' : 'CLIFF'} IMPACT · -${loss}% HULL · ALT ${Math.round(aircraft.altitudeFt)} FT`);
         return { event: 'terrain', landing: null };
       }
     }
   }
 
-  // Arch pillar collision check
   if (damage.cooldownSec <= 0 && world?.arches?.length) {
-    for (let i = 0; i < world.arches.length; i++) {
-      const arch = world.arches[i];
-      const dx = aircraft.x - arch.x;
-      const dz = aircraft.z - arch.z;
-      const fx = Math.sin(arch.heading);
-      const fz = Math.cos(arch.heading);
-      const rx = Math.cos(arch.heading);
-      const rz = -Math.sin(arch.heading);
-      const along = dx * fx + dz * fz;
-      const across = Math.abs(dx * rx + dz * rz);
-      if (Math.abs(along) < arch.pillarRadius && Math.abs(across - arch.span * 0.5) < arch.pillarRadius && aircraft.y < arch.height) {
+    for (const arch of world.arches) {
+      const dx = aircraft.x - arch.x, dz = aircraft.z - arch.z;
+      const fx = Math.sin(arch.heading), fz = Math.cos(arch.heading), rx = Math.cos(arch.heading), rz = -Math.sin(arch.heading);
+      if (Math.abs(dx * fx + dz * fz) < arch.pillarRadius && Math.abs(Math.abs(dx * rx + dz * rz) - arch.span * 0.5) < arch.pillarRadius && aircraft.y < arch.height) {
         aircraft.vy = Math.max(aircraft.vy, 4.0);
         applyDamage(damage, airframe, 'leftWing', 20, 'ARCH PILLAR CLIP · -20% HULL');
         return { event: 'arch-pillar', landing: null };

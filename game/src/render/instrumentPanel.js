@@ -1,4 +1,5 @@
-import { activeTargetDistanceM, clamp, getActiveTarget } from '../engine/math.js';
+import { clamp } from '../engine/math.js';
+import { activeTargetDistanceM, getActiveTarget } from '../engine/sortieState.js';
 
 const MONO = 'ui-monospace,Consolas,monospace';
 const tickLine = (ctx, x0, y0, x1, y1, col, lw) => {
@@ -188,18 +189,19 @@ function drawTacticalBay(ctx, session, wpBrg) {
 
   // Two docked tactical call pills: [1] PRESS vs [2] DIVERT HARBOR
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 1.5;
-  rRect(ctx, 636, 77, 142, 42, 4, !isDivert ? '#3d3014' : '#1b201c', !isDivert ? '#ffd166' : '#3a423b');
-  ctx.fillStyle = !isDivert ? '#fff1c2' : '#7d8a7f'; ctx.font = `800 10px ${MONO}`;
-  ctx.fillText(`[1] PRESS ${pressWord}`, 707, 92);
-  ctx.fillStyle = !isDivert ? '#ffd166' : '#59635b'; ctx.font = `700 9px ${MONO}`;
-  ctx.fillText('+600 PTS · ROUTE', 707, 108);
+  ctx.lineWidth = !isDivert ? 2.2 : 1.2;
+  rRect(ctx, 634, 76, 144, 44, 4, !isDivert ? '#3d3014' : '#1b201c', !isDivert ? '#ffd166' : '#39423a');
+  ctx.fillStyle = !isDivert ? '#fff1c2' : '#7d8a7f'; ctx.font = `800 10.5px ${MONO}`;
+  ctx.fillText(`[1] PRESS ${pressWord}`, 706, 91);
+  ctx.fillStyle = !isDivert ? '#ffd166' : '#667268'; ctx.font = `800 9.5px ${MONO}`;
+  ctx.fillText('+600 PTS / -18% FUEL', 706, 108);
 
-  rRect(ctx, 786, 77, 142, 42, 4, isDivert ? '#16454d' : '#1b201c', isDivert ? '#48d8c8' : '#3a423b');
-  ctx.fillStyle = isDivert ? '#d6fffb' : '#7d8a7f'; ctx.font = `800 10px ${MONO}`;
-  ctx.fillText('[2] DIVERT HARBOR', 857, 92);
-  ctx.fillStyle = isDivert ? '#7ff0e4' : '#59635b'; ctx.font = `700 9px ${MONO}`;
-  ctx.fillText('SAFE SLIPWAY', 857, 108);
+  ctx.lineWidth = isDivert ? 2.2 : 1.2;
+  rRect(ctx, 786, 76, 144, 44, 4, isDivert ? '#16454d' : '#1b201c', isDivert ? '#48e8d8' : '#39423a');
+  ctx.fillStyle = isDivert ? '#d6fffb' : '#7d8a7f'; ctx.font = `800 10.5px ${MONO}`;
+  ctx.fillText('[2] DIVERT HARBOR', 858, 91);
+  ctx.fillStyle = isDivert ? '#7ff0e4' : '#667268'; ctx.font = `800 9.5px ${MONO}`;
+  ctx.fillText('SAFE / -200 PTS', 858, 108);
 }
 
 function drawEngineFuelSchematic(ctx, x0, session) {
@@ -225,18 +227,29 @@ function drawEngineFuelSchematic(ctx, x0, session) {
   ctx.fillStyle = ge ? '#b8ffe0' : '#59635b'; ctx.font = `800 9.5px ${MONO}`; ctx.textAlign = 'center';
   ctx.fillText(ge ? 'GRND EFF -28% BURN' : 'ALT > 120 FT', px + 66, y0 + 82);
 
-  const sx = x0 + 230, sy = y0 + 54, z = damage?.zones || {};
-  ctx.fillStyle = '#b4c0b6'; ctx.font = `700 9px ${MONO}`; ctx.fillText(`HULL ${Math.round(damage?.hullPct ?? 100)}%`, sx, y0 + 15);
+  ctx.lineWidth = 1.4;
+  rRect(ctx, x0 + 158, y0 + 6, 146, 88, 5, '#1f2e3b', '#56728a');
+  const sx = x0 + 231, sy = y0 + 57, z = damage?.zones || {};
+  ctx.fillStyle = '#eef6fb'; ctx.font = `800 9.5px ${MONO}`; ctx.fillText(`HULL ${Math.round(damage?.hullPct ?? 100)}%`, sx, y0 + 18);
   for (const [rx, ry, rw, rh, k] of [
     [-52, -8, 46, 11, 'leftWing'], [6, -8, 46, 11, 'rightWing'],
     [-22, -14, 7, 10, 'leftEng'], [15, -14, 7, 10, 'rightEng'],
     [-38, -5, 7, 16, 'leftFloat'], [31, -5, 7, 16, 'rightFloat'],
   ]) {
-    ctx.fillStyle = zCol(z[k] ?? 1); ctx.fillRect(sx + rx, sy + ry, rw, rh);
+    const val = z[k] ?? 1;
+    ctx.fillStyle = zCol(val); ctx.fillRect(sx + rx, sy + ry, rw, rh);
+    ctx.strokeStyle = val < 0.7 ? '#ffb8b0' : '#0d161e';
+    ctx.lineWidth = val < 0.7 ? 1.6 : 1;
+    ctx.strokeRect(sx + rx, sy + ry, rw, rh);
   }
-  ctx.fillStyle = '#738277'; ctx.fillRect(sx - 16, sy + 24, 32, 6);
-  ctx.fillStyle = zCol(z.hull ?? 1);
+  ctx.fillStyle = '#7c8f9c'; ctx.fillRect(sx - 16, sy + 24, 32, 6);
+  ctx.strokeStyle = '#0d161e'; ctx.lineWidth = 1; ctx.strokeRect(sx - 16, sy + 24, 32, 6);
+  const hv = z.hull ?? 1;
+  ctx.fillStyle = zCol(hv);
   ctx.beginPath(); ctx.moveTo(sx, sy - 29); ctx.lineTo(sx + 7, sy - 14); ctx.lineTo(sx + 5, sy + 28); ctx.lineTo(sx - 5, sy + 28); ctx.lineTo(sx - 7, sy - 14); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = hv < 0.7 ? '#ffb8b0' : '#0d161e';
+  ctx.lineWidth = hv < 0.7 ? 1.6 : 1;
+  ctx.stroke();
 }
 
 export function renderInstrumentPanel(canvas, session) {
@@ -282,14 +295,14 @@ export function renderCompassTape(canvas, headingDeg, targetBearingDeg) {
       ctx.fillStyle = wr % 90 === 0 ? '#ffd166' : '#c6d6e2'; ctx.fillText(lbl, x, 11);
     }
   }
+  ctx.fillStyle = '#0d1821'; ctx.fillRect(cx - 52, 1, 104, h - 5);
+  ctx.lineWidth = 1.8; rRect(ctx, cx - 47, 5, 94, 26, 4, '#18344f', '#ffd166');
+  ctx.fillStyle = '#fff7df'; ctx.font = `800 14px ${MONO}`;
+  ctx.fillText(`HDG ${String(Math.round(headingDeg)).padStart(3, '0')}°`, cx, 18.5);
   if (targetBearingDeg !== null) {
     const rel = ((targetBearingDeg - headingDeg + 540) % 360) - 180;
     const bx = clamp(cx + rel * pxPerDeg, 10, w - 10);
     ctx.fillStyle = '#ff8a2b';
-    ctx.beginPath(); ctx.moveTo(bx, h - 1); ctx.lineTo(bx - 6, h - 10); ctx.lineTo(bx + 6, h - 10); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx, h - 1); ctx.lineTo(bx - 5.5, h - 7); ctx.lineTo(bx + 5.5, h - 7); ctx.closePath(); ctx.fill();
   }
-  ctx.fillStyle = '#0d1821'; ctx.fillRect(cx - 38, 1, 76, 21);
-  ctx.lineWidth = 1.2; rRect(ctx, cx - 34, 2, 68, 18, 3, '#1b3550', '#e8a838');
-  ctx.fillStyle = '#fff5dc'; ctx.font = `800 11px ${MONO}`;
-  ctx.fillText(`HDG ${String(Math.round(headingDeg)).padStart(3, '0')}°`, cx, 11.5);
 }

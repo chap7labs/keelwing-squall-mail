@@ -1,6 +1,5 @@
 import { createPropAudio } from './audio/propAudio.js';
-import { getActiveTarget } from './engine/math.js';
-import { buildShotState, createSessionState, setTacticalMode, stepSession } from './engine/sortieState.js';
+import { buildShotState, createSessionState, getActiveTarget, setTacticalMode, stepSession } from './engine/sortieState.js';
 import { createPilotInput } from './input/pilotInput.js';
 import { renderChartOverlay } from './render/chartDebriefView.js';
 import { renderCompassTape, renderInstrumentPanel } from './render/instrumentPanel.js';
@@ -102,9 +101,9 @@ panelCanvas.addEventListener('click', (e) => {
   const rect = panelCanvas.getBoundingClientRect();
   const x = ((e.clientX - rect.left) / rect.width) * 1280;
   const y = ((e.clientY - rect.top) / rect.height) * 138;
-  if (y >= 76 && y <= 122) {
-    if (x >= 636 && x <= 778) { shotFrozen = false; setTacticalMode(session, 'press'); renderFrame(); }
-    else if (x >= 786 && x <= 928) { shotFrozen = false; setTacticalMode(session, 'divert'); renderFrame(); }
+  if (y >= 76 && y <= 120) {
+    if (x >= 634 && x <= 778) { shotFrozen = false; setTacticalMode(session, 'press'); renderFrame(); }
+    else if (x >= 786 && x <= 930) { shotFrozen = false; setTacticalMode(session, 'divert'); renderFrame(); }
   }
 });
 

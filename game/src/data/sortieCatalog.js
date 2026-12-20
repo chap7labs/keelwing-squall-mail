@@ -24,25 +24,15 @@ function buildSortieCatalog() {
   let idx = 0;
   for (let b = 0; b < BIOMES.length; b++) {
     for (let w = 0; w < WEATHER_RULES.length; w++) {
-      const biome = BIOMES[b];
-      const rule = WEATHER_RULES[w];
-      const leg1 = (b + w) % 2 === 0 ? 'ring' : 'arch';
-      const leg2 = (b * 2 + w) % 3 === 1 ? 'rescue' : leg1 === 'ring' ? 'arch' : 'ring';
+      const biome = BIOMES[b], rule = WEATHER_RULES[w];
+      const leg1 = (b + w) % 2 === 0 ? 'ring' : 'arch', leg2 = (b * 2 + w) % 3 === 1 ? 'rescue' : leg1 === 'ring' ? 'arch' : 'ring';
       list.push({
-        index: idx,
-        number: idx + 1,
-        id: `${biome.id}__${rule.id}`,
-        title: `${biome.name} — ${rule.name}`,
-        biomeId: biome.id,
-        ruleId: rule.id,
-        seed: 11047 + b * 197 + w * 43,
-        legs: [leg1, leg2, 'landing'],
-        parTimeSec: 128 + b * 8 + w * 6,
+        index: idx, number: idx + 1, id: `${biome.id}__${rule.id}`, title: `${biome.name} — ${rule.name}`,
+        biomeId: biome.id, ruleId: rule.id, seed: 11047 + b * 197 + w * 43, legs: [leg1, leg2, 'landing'], parTimeSec: 128 + b * 8 + w * 6,
       });
       idx++;
     }
   }
-  // Natural grid places Fjord Sound x Squall Wall at index 13 (Sortie 14) with sequential 1..36 numbers
   list[13].legs = ['ring', 'rescue', 'landing'];
   return list;
 }
@@ -50,48 +40,26 @@ function buildSortieCatalog() {
 export const SORTIES = buildSortieCatalog();
 
 export function getSortie(indexOrId) {
-  if (typeof indexOrId === 'number') {
-    const wrapped = ((Math.floor(indexOrId) % SORTIES.length) + SORTIES.length) % SORTIES.length;
-    return SORTIES[wrapped];
-  }
+  if (typeof indexOrId === 'number') return SORTIES[((Math.floor(indexOrId) % SORTIES.length) + SORTIES.length) % SORTIES.length];
   return SORTIES.find((s) => s.id === indexOrId) ?? SORTIES[13];
 }
 
 function pointSegDistXZ(px, pz, ax, az, bx, bz) {
-  const vx = bx - ax;
-  const vz = bz - az;
-  const wx = px - ax;
-  const wz = pz - az;
-  const len2 = vx * vx + vz * vz || 1;
-  const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / len2));
-  const dx = px - (ax + vx * t);
-  const dz = pz - (az + vz * t);
-  return Math.hypot(dx, dz);
+  const vx = bx - ax, vz = bz - az, len2 = vx * vx + vz * vz || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len2));
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
 function distToCorridor(x, z, anchors) {
   let best = Infinity;
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const d = pointSegDistXZ(x, z, anchors[i].x, anchors[i].z, anchors[i + 1].x, anchors[i + 1].z);
-    if (d < best) best = d;
-  }
+  for (let i = 0; i < anchors.length - 1; i++) best = Math.min(best, pointSegDistXZ(x, z, anchors[i].x, anchors[i].z, anchors[i + 1].x, anchors[i + 1].z));
   return best;
 }
 
 export function generateSortieWorld(sortie) {
-  const rng = mulberry32(sortie.seed);
-  const biome = getBiomeById(sortie.biomeId);
-  const rule = getWeatherRuleById(sortie.ruleId);
-
-  const baseHeading = sortie.number === 14 ? 1.117 : 0.35 + (sortie.index % 7) * 0.41;
-  const legDist = 780 + (sortie.index % 4) * 90;
-
-  const spawn = {
-    x: 0,
-    y: 44,
-    z: 0,
-    heading: baseHeading,
-  };
+  const rng = mulberry32(sortie.seed), biome = getBiomeById(sortie.biomeId), rule = getWeatherRuleById(sortie.ruleId);
+  const baseHeading = sortie.number === 14 ? 1.117 : 0.35 + (sortie.index % 7) * 0.41, legDist = 780 + (sortie.index % 4) * 90;
+  const spawn = { x: 0, y: 44, z: 0, heading: baseHeading };
 
   const p1Hdg = baseHeading + (rng() - 0.5) * 0.22;
   const p2Hdg = p1Hdg + (rng() - 0.5) * 0.36;

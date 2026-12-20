@@ -176,7 +176,6 @@ export function queueChaseAircraft(queue, vp, session) {
   const spkT = session.damage?.floatSparkTimer ?? 0;
   if (spkT > 0.04) {
     const rSide = (session.damage.zones.rightFloat ?? 1) <= (session.damage.zones.leftFloat ?? 1) ? 1 : -1;
-    // Shift origin slightly aft and below right pontoon float so banked Petrel S-4 stays unoccluded
     const spPt = projectPoint(vp, ...toW(f, rSide * hs * 0.64, -0.58, -0.8), 0.5);
     if (spPt) queue.addCustom(spPt.z + 0.4, (ctx) => {
       const sc = clamp(spPt.s * 0.92, 1.3, 6.8);
