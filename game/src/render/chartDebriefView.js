@@ -56,23 +56,19 @@ function buildAltitudeSvg(session) {
   return `<svg viewBox="0 0 ${W} ${H}" class="profile-svg" aria-label="Altitude vs Squall Wall Profile">` +
     `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#fbf6ea" stroke="#c7b99a"/>` +
     `<rect x="${pL}" y="${geY}" width="${pw}" height="${(pT + ph - Number(geY)).toFixed(1)}" fill="rgba(46,145,96,0.18)"/>` +
-    `<line x1="${pL}" y1="${geY}" x2="${pL + pw}" y2="${geY}" stroke="#1f7a4d" stroke-width="1.5" stroke-dasharray="4 2"/>` +
-    sqSvg +
-    `<polyline points="${altPts}" fill="none" stroke="#c63b2d" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>` +
-    dots +
+    `<line x1="${pL}" y1="${geY}" x2="${pL + pw}" y2="${geY}" stroke="#1f7a4d" stroke-width="1.5" stroke-dasharray="4 2"/>${sqSvg}` +
+    `<polyline points="${altPts}" fill="none" stroke="#c63b2d" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>${dots}` +
     `<text x="${pL + 6}" y="${(pT + ph - 5).toFixed(1)}" font-size="9" font-weight="800" fill="#175e3c">GROUND EFFECT &lt;120 FT</text>` +
     (sqPts.length >= 2 ? `<text x="${pL + pw - 6}" y="${pT + 13}" text-anchor="end" font-size="9" font-weight="800" fill="#1b3550">SQUALL CEILING</text>` : '') +
     `<text x="${pL - 4}" y="${pT + 8}" text-anchor="end" font-size="9" fill="#41566b">400</text>` +
     `<text x="${pL - 4}" y="${(Number(geY) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#1e6b45">120</text>` +
     `<text x="${pL - 4}" y="${pT + ph}" text-anchor="end" font-size="9" fill="#41566b">0 FT</text>` +
-    `<text x="${pL}" y="${H - 6}" font-size="9" fill="#41566b">0S</text>` +
-    `<text x="${pL + pw}" y="${H - 6}" text-anchor="end" font-size="9" fill="#41566b">${Math.round(maxT)}S</text></svg>`;
+    `<text x="${pL}" y="${H - 6}" font-size="9" fill="#41566b">0S</text><text x="${pL + pw}" y="${H - 6}" text-anchor="end" font-size="9" fill="#41566b">${Math.round(maxT)}S</text></svg>`;
 }
 
 export function renderChartOverlay(container, session, handlers) {
   if (!container) return;
   const activeSortie = session.sortie;
-
   const afHtml = AIRFRAMES.map((af) =>
     `<button type="button" class="airframe-card ${af.id === session.airframe.id ? 'is-selected' : ''}" data-airframe="${af.id}">` +
     `<canvas class="airframe-canvas" width="84" height="32" data-af-id="${af.id}"></canvas>` +
@@ -82,53 +78,38 @@ export function renderChartOverlay(container, session, handlers) {
   const biomeHtml = BIOMES.map((biome) => {
     const bs = SORTIES.filter((s) => s.biomeId === biome.id);
     const pips = WEATHER_RULES.map((rule) => {
-      const s = bs.find((x) => x.ruleId === rule.id);
-      const done = session.completedSorties.has(s.id);
-      const curr = s.id === activeSortie.id;
-      const cls = `rule-pip ${done ? 'is-done' : ''} ${curr ? 'is-current' : ''}`;
-      const lbl = `#${s.number} ${biome.name} x ${rule.name}`;
-      return `<button type="button" class="${cls}" data-sortie-idx="${s.index}" title="${lbl}" aria-label="${lbl}"></button>`;
+      const s = bs.find((x) => x.ruleId === rule.id), lbl = `#${s.number} ${biome.name} x ${rule.name}`;
+      return `<button type="button" class="rule-pip ${session.completedSorties.has(s.id) ? 'is-done' : ''} ${s.id === activeSortie.id ? 'is-current' : ''}" data-sortie-idx="${s.index}" title="${lbl}" aria-label="${lbl}"></button>`;
     }).join('');
     return `<div class="biome-card"><div class="biome-thumb-wrap"><canvas class="biome-thumb" width="224" height="148" data-biome-id="${biome.id}"></canvas><div class="biome-badge">${biome.region}</div></div>` +
-      `<div class="biome-title-row"><strong>${biome.name}</strong><span>${bs.filter((s) => session.completedSorties.has(s.id)).length}/6</span></div>` +
-      `<div class="biome-pips">${pips}</div></div>`;
+      `<div class="biome-title-row"><strong>${biome.name}</strong><span>${bs.filter((s) => session.completedSorties.has(s.id)).length}/6</span></div><div class="biome-pips">${pips}</div></div>`;
   }).join('');
 
   const ringsLbl = `${session.ringsCleared}/${session.ringsTotal} RINGS`;
   const gradeLbl = session.landingGrade ? `${session.landingGrade} ${session.landingFpm} FPM` : `${Math.round(session.aircraft.vsiFpm)} FPM`;
   const fuelLbl = session.debriefActive ? `FUEL +${session.fuelSavedPct}%` : `FUEL ${Math.round(session.aircraft.fuelPct)}%`;
-  const chartLbl = `${session.completedSorties.size}/36 CHART`;
-  const mm = String(Math.floor(session.elapsedSec / 60)).padStart(2, '0');
-  const ss = String(Math.round(session.elapsedSec % 60)).padStart(2, '0');
+  const mm = String(Math.floor(session.elapsedSec / 60)).padStart(2, '0'), ss = String(Math.round(session.elapsedSec % 60)).padStart(2, '0');
+  const tile = (cls, v, sub) => `<div class="h-tile ${cls}"><span class="t-val">${v}</span><span class="t-sub">${sub}</span></div>`;
+
+  const ledgers = [['SCORE', session.score.toLocaleString('en-US')], ['TIME', `${mm}:${ss}`], ['HULL', `${Math.round(session.damage.hullPct)}%`], ['FUEL REM', `${Math.round(session.aircraft.fuelPct)}%`]]
+    .map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('');
 
   container.innerHTML =
     `<div class="chart-sheet"><div class="chart-header"><div class="chart-title-block">` +
-    `<div class="chart-kicker">NORDIC ARCHIPELAGO POSTAL SECTOR · HARBOR ATLAS</div><h2>KEELWING NAVIGATION CHART</h2></div>` +
-    `<div class="airframe-strip">${afHtml}</div>` +
-    `<button type="button" class="fly-btn" id="btnFlySortie">${session.debriefActive ? 'NEXT SORTIE ▶' : 'FLY SORTIE ▶'}</button></div>` +
+    `<div class="chart-kicker">NORDIC ARCHIPELAGO · HARBOR ATLAS</div><h2>KEELWING NAVIGATION CHART</h2></div>` +
+    `<div class="airframe-strip">${afHtml}</div><button type="button" class="fly-btn" id="btnFlySortie">${session.debriefActive ? 'NEXT SORTIE ▶' : 'FLY SORTIE ▶'}</button></div>` +
     `<div class="chart-body"><div class="atlas-grid">${biomeHtml}</div><aside class="debrief-panel">` +
     `<div class="debrief-head"><span class="debrief-tag">${session.debriefActive ? 'SORTIE COMPLETE' : 'SORTIE BRIEFING'}</span>` +
     `<strong>#${activeSortie.number} ${session.biome.name.toUpperCase()} × ${session.rule.name.toUpperCase()}</strong><p>${session.rule.description}</p></div>` +
-    `<div class="headline-tiles">` +
-    `<div class="h-tile tile-gold"><span class="t-val">${ringsLbl}</span><span class="t-sub">ROUTE GOALS</span></div>` +
-    `<div class="h-tile tile-green"><span class="t-val">${gradeLbl}</span><span class="t-sub">TOUCHDOWN</span></div>` +
-    `<div class="h-tile tile-teal"><span class="t-val">${fuelLbl}</span><span class="t-sub">GE SAVINGS</span></div>` +
-    `<div class="h-tile tile-navy"><span class="t-val">${chartLbl}</span><span class="t-sub">ATLAS LOG</span></div></div>` +
-    `<div class="ledger-row"><div><span>SCORE</span><strong>${session.score.toLocaleString('en-US')}</strong></div><div><span>TIME</span><strong>${mm}:${ss}</strong></div>` +
-    `<div><span>HULL</span><strong>${Math.round(session.damage.hullPct)}%</strong></div><div><span>FUEL REM</span><strong>${Math.round(session.aircraft.fuelPct)}%</strong></div></div>` +
+    `<div class="headline-tiles">${tile('tile-gold', ringsLbl, 'ROUTE GOALS')}${tile('tile-green', gradeLbl, 'TOUCHDOWN')}` +
+    `${tile('tile-teal', fuelLbl, 'GE SAVINGS')}${tile('tile-navy', `${session.completedSorties.size}/36 CHART`, 'ATLAS LOG')}</div>` +
+    `<div class="ledger-row">${ledgers}</div>` +
     `<div class="profile-box"><div class="profile-cap">ALTITUDE VS. SQUALL WALL PROFILE</div>${buildAltitudeSvg(session)}</div>` +
     `<div class="debrief-actions"><button type="button" class="sec-btn" id="btnReflySortie">REFLY #${activeSortie.number} [R]</button>` +
-    `<button type="button" class="sec-btn" id="btnResumeFlight">${session.debriefActive ? 'VIEW HARBOR [P]' : 'RESUME FLIGHT [P]'}</button></div>` +
-    `</aside></div></div>`;
+    `<button type="button" class="sec-btn" id="btnResumeFlight">${session.debriefActive ? 'VIEW HARBOR [P]' : 'RESUME FLIGHT [P]'}</button></div></aside></div></div>`;
 
-  container.querySelectorAll('canvas.biome-thumb').forEach((cv) => {
-    const b = BIOMES.find((x) => x.id === cv.dataset.biomeId);
-    if (b) renderBiomeThumb(cv, b);
-  });
-  container.querySelectorAll('canvas.airframe-canvas').forEach((cv) => {
-    const af = AIRFRAMES.find((x) => x.id === cv.dataset.afId);
-    if (af) drawAirframeSilhouette(cv, af);
-  });
+  container.querySelectorAll('canvas.biome-thumb').forEach((cv) => renderBiomeThumb(cv, BIOMES.find((x) => x.id === cv.dataset.biomeId)));
+  container.querySelectorAll('canvas.airframe-canvas').forEach((cv) => drawAirframeSilhouette(cv, AIRFRAMES.find((x) => x.id === cv.dataset.afId)));
   container.querySelectorAll('[data-airframe]').forEach((el) => el.addEventListener('click', () => handlers.onSelectAirframe(el.dataset.airframe)));
   container.querySelectorAll('[data-sortie-idx]').forEach((el) => el.addEventListener('click', () => handlers.onSelectSortie(Number(el.dataset.sortieIdx))));
   container.querySelector('#btnFlySortie')?.addEventListener('click', () => handlers.onFlySortie());

@@ -50,6 +50,7 @@ export function createSessionState(sortieIndex = 13, airframeId = 'keelwing-mk1'
     camera,
     completedSorties: completedSet ? new Set(completedSet) : new Set(),
     activeLegIndex: 0,
+    tacticalMode: 'press',
     ringsCleared: 0,
     ringsTotal: world.waypoints.length,
     dropsCompleted: 0,
@@ -133,10 +134,21 @@ function completeSortieLanding(session, landing) {
   session.soundEvents.push('touchdown');
 }
 
+export function setTacticalMode(session, mode) {
+  if (!session) return;
+  session.tacticalMode = mode === 'divert' ? 'divert' : 'press';
+  session.eventBanner = session.tacticalMode === 'divert'
+    ? 'DIVERTING TO HARBOR SLIPWAY'
+    : 'PRESSING ACTIVE ROUTE LEG';
+  session.eventTimer = 2.0;
+}
+
 export function stepSession(session, input, dt) {
   const step = Math.min(0.05, Math.max(0.001, dt));
   session.soundEvents.length = 0;
 
+  if (input?.tacticalCall === 1) setTacticalMode(session, 'press');
+  else if (input?.tacticalCall === 2) setTacticalMode(session, 'divert');
   if (input?.toggleCam) {
     session.camera.mode = session.camera.mode === 'chase' ? 'cockpit' : 'chase';
   }
@@ -181,7 +193,7 @@ export function stepSession(session, input, dt) {
     step,
   );
   if (hit.event === 'landed' && hit.landing) {
-    if (session.activeLegIndex >= session.world.waypoints.length - 1 || session.ringsCleared >= 1) {
+    if (session.tacticalMode === 'divert' || session.activeLegIndex >= session.world.waypoints.length - 1 || session.ringsCleared >= 1) {
       completeSortieLanding(session, hit.landing);
     }
   } else if (hit.event) {
@@ -229,181 +241,82 @@ export function stepSession(session, input, dt) {
   return session;
 }
 
+function poseAc(session, x, z, altFt, hdg, pitch, roll, kt, vsiFpm, fuelPct) {
+  const ac = session.aircraft, fx = Math.sin(hdg), fz = Math.cos(hdg);
+  ac.x = x; ac.z = z; ac.y = altFt / FT_PER_M;
+  ac.heading = hdg; ac.headingDeg = Math.round(((hdg * 180) / Math.PI + 360) % 360);
+  ac.pitch = pitch; ac.roll = roll; ac.airspeedKt = kt; ac.airspeedMps = kt / KT_PER_MPS;
+  ac.vx = fx * ac.airspeedMps; ac.vz = fz * ac.airspeedMps; ac.vy = vsiFpm / 196.85;
+  ac.altitudeFt = altFt; ac.vsiFpm = vsiFpm;
+  ac.fuelPct = fuelPct; ac.fuel = session.airframe.fuelCap * (fuelPct / 100);
+  ac.inGroundEffect = altFt < 120;
+  ac.groundEffectFactor = ac.inGroundEffect ? Math.max(0, 1 - altFt / 120) : 0;
+  ac.sprayIntensity = ac.inGroundEffect ? 0.78 : 0;
+  return ac;
+}
+
 export function buildShotState(shotNumber) {
   const shot = Number(shotNumber);
 
   if (shot === 1) {
-    // Shot 1: Fjord Sound x Squall Wall, Keelwing Mk.I in chase view banking toward gold ring in Ground Effect
     const session = createSessionState(13, 'keelwing-mk1');
-    const wp0 = session.world.waypoints[0];
-    const hdg = wp0.heading;
-    const fx = Math.sin(hdg);
-    const fz = Math.cos(hdg);
-    const ac = session.aircraft;
-    ac.x = wp0.x - fx * 265;
-    ac.z = wp0.z - fz * 265;
-    ac.y = 112 / FT_PER_M;
-    ac.heading = hdg;
-    ac.headingDeg = Math.round(((hdg * 180) / Math.PI + 360) % 360);
-    ac.pitch = 0.015;
-    ac.roll = 0.22;
-    ac.airspeedKt = 98;
-    ac.airspeedMps = 98 / KT_PER_MPS;
-    ac.vx = fx * ac.airspeedMps;
-    ac.vz = fz * ac.airspeedMps;
-    ac.vy = 0.1;
-    ac.altitudeFt = 112;
-    ac.vsiFpm = 20;
-    ac.fuelPct = 68;
-    ac.fuel = session.airframe.fuelCap * 0.68;
-    ac.inGroundEffect = true;
-    ac.groundEffectFactor = 0.25;
-    ac.sprayIntensity = 0.78;
-    ac.throttle = 0.74;
-    ac.manifold = 0.74;
-    session.squall.nx = -Math.sin(hdg + 0.25);
-    session.squall.nz = -Math.cos(hdg + 0.25);
-    session.squall.planeX = ac.x + Math.sin(hdg + 0.42) * 860;
-    session.squall.planeZ = ac.z + Math.cos(hdg + 0.42) * 860;
-    session.squall.distanceM = 460;
-    session.squall.etaSec = 42;
-    session.squall.intensity = 0.42;
-    session.squall.rainDensity = 0.24;
-    session.camera.mode = 'chase';
-    session.camera.heading = hdg - 0.19;
-    session.camera.pitch = -0.105;
-    session.camera.roll = 0.04;
+    const wp0 = session.world.waypoints[0], hdg = wp0.heading, fx = Math.sin(hdg), fz = Math.cos(hdg);
+    const ac = poseAc(session, wp0.x - fx * 265, wp0.z - fz * 265, 112, hdg, 0.015, 0.22, 98, 20, 68);
+    ac.throttle = 0.74; ac.manifold = 0.74; ac.groundEffectFactor = 0.25;
+    session.squall.nx = -Math.sin(hdg + 0.25); session.squall.nz = -Math.cos(hdg + 0.25);
+    session.squall.planeX = ac.x + Math.sin(hdg + 0.42) * 860; session.squall.planeZ = ac.z + Math.cos(hdg + 0.42) * 860;
+    session.squall.distanceM = 460; session.squall.etaSec = 42; session.squall.intensity = 0.42; session.squall.rainDensity = 0.24;
+    session.camera.mode = 'chase'; session.camera.heading = hdg - 0.19; session.camera.pitch = -0.105; session.camera.roll = 0.04;
     session.camera.x = ac.x - Math.sin(session.camera.heading) * 18.5;
     session.camera.z = ac.z - Math.cos(session.camera.heading) * 18.5;
-    session.camera.y = ac.y + 4.3;
-    session.shotNumber = 1;
+    session.camera.y = ac.y + 4.3; session.shotNumber = 1;
     return session;
   }
 
   if (shot === 2) {
-    // Shot 2: Basalt Archipelago cockpit final approach toward buoy-lined harbor water-runway + PAPI
     const idx = SORTIES.findIndex((s) => s.biomeId === 'basalt-archipelago' && s.ruleId === 'clear-calm');
     const session = createSessionState(idx >= 0 ? idx : 12, 'keelwing-mk1');
-    session.world.waypoints[0].cleared = true;
-    session.world.waypoints[1].cleared = true;
-    session.activeLegIndex = 2;
-    session.ringsCleared = 2;
-    const rw = session.world.harborRunway;
-    const fx = Math.sin(rw.heading);
-    const fz = Math.cos(rw.heading);
-    const ac = session.aircraft;
-    ac.x = rw.thresholdX - fx * 305;
-    ac.z = rw.thresholdZ - fz * 305;
-    ac.y = 145 / FT_PER_M;
-    ac.heading = rw.heading;
-    ac.headingDeg = Math.round(((rw.heading * 180) / Math.PI + 360) % 360);
-    ac.pitch = -0.048;
-    ac.roll = -0.04;
-    ac.flaps = 30;
-    ac.airspeedKt = 74;
-    ac.airspeedMps = 74 / KT_PER_MPS;
-    ac.vx = fx * ac.airspeedMps;
-    ac.vz = fz * ac.airspeedMps;
-    ac.vy = -260 / 196.85;
-    ac.altitudeFt = 145;
-    ac.vsiFpm = -260;
-    ac.fuelPct = 28;
-    ac.fuel = session.airframe.fuelCap * 0.28;
-    ac.inGroundEffect = false;
-    ac.throttle = 0.42;
-    ac.manifold = 0.42;
-    session.camera.mode = 'cockpit';
-    stepCamera(session.camera, ac, 0.016, 0);
-    session.shotNumber = 2;
+    session.world.waypoints[0].cleared = true; session.world.waypoints[1].cleared = true;
+    session.activeLegIndex = 2; session.ringsCleared = 2;
+    const rw = session.world.harborRunway, fx = Math.sin(rw.heading), fz = Math.cos(rw.heading);
+    const ac = poseAc(session, rw.thresholdX - fx * 305, rw.thresholdZ - fz * 305, 145, rw.heading, -0.048, -0.04, 74, -260, 28);
+    ac.flaps = 30; ac.throttle = 0.42; ac.manifold = 0.42;
+    session.camera.mode = 'cockpit'; session.tacticalMode = 'divert';
+    stepCamera(session.camera, ac, 0.016, 0); session.shotNumber = 2;
     return session;
   }
 
   if (shot === 3) {
-    // Shot 3: Glacier Channel x Squall Wall, low right-bank pass past orange rescue flare raft + float graze
     const idx = SORTIES.findIndex((s) => s.biomeId === 'glacier-channel' && s.ruleId === 'squall-wall');
     const session = createSessionState(idx >= 0 ? idx : 20, 'petrel-s4');
-    session.world.waypoints[0].cleared = true;
-    session.activeLegIndex = 1;
-    session.ringsCleared = 1;
+    session.world.waypoints[0].cleared = true; session.activeLegIndex = 1; session.ringsCleared = 1;
     const wp1 = session.world.waypoints[1];
-    wp1.type = 'rescue';
-    wp1.label = 'RESCUE HOIST';
-    wp1.y = 18;
+    wp1.type = 'rescue'; wp1.label = 'RESCUE HOIST'; wp1.y = 18;
     let raft = session.world.rescueRafts[0];
-    if (!raft) {
-      raft = { x: wp1.x, y: 0, z: wp1.z, radius: 54, hoisted: false };
-      session.world.rescueRafts.push(raft);
-    }
-    raft.x = wp1.x;
-    raft.z = wp1.z;
-    raft.hoisted = false;
-    const hdg = wp1.heading;
-    const fx = Math.sin(hdg);
-    const fz = Math.cos(hdg);
-    const rx = Math.cos(hdg);
-    const rz = -Math.sin(hdg);
-    const ac = session.aircraft;
-    ac.x = wp1.x - fx * 68 + rx * 20;
-    ac.z = wp1.z - fz * 68 + rz * 20;
-    ac.y = 48 / FT_PER_M;
-    ac.heading = hdg;
-    ac.headingDeg = Math.round(((hdg * 180) / Math.PI + 360) % 360);
-    ac.pitch = -0.06;
-    ac.roll = 0.28;
-    ac.airspeedKt = 86;
-    ac.airspeedMps = 86 / KT_PER_MPS;
-    ac.vx = fx * ac.airspeedMps;
-    ac.vz = fz * ac.airspeedMps;
-    ac.vy = -620 / 196.85;
-    ac.altitudeFt = 48;
-    ac.vsiFpm = -620;
-    ac.fuelPct = 51;
-    ac.fuel = session.airframe.fuelCap * 0.51;
-    ac.inGroundEffect = true;
-    ac.groundEffectFactor = 0.6;
+    if (!raft) { raft = { x: wp1.x, y: 0, z: wp1.z, radius: 54, hoisted: false }; session.world.rescueRafts.push(raft); }
+    raft.x = wp1.x; raft.z = wp1.z; raft.hoisted = false;
+    const hdg = wp1.heading, fx = Math.sin(hdg), fz = Math.cos(hdg), rx = Math.cos(hdg), rz = -Math.sin(hdg);
+    const ac = poseAc(session, wp1.x - fx * 68 + rx * 20, wp1.z - fz * 68 + rz * 20, 48, hdg, -0.06, 0.28, 86, -620, 51);
     ac.sprayIntensity = 0.92;
-    session.squall.distanceM = 110;
-    session.squall.etaSec = 8;
-    session.squall.intensity = 0.68;
-    session.squall.rainDensity = 0.82;
+    session.squall.distanceM = 110; session.squall.etaSec = 8; session.squall.intensity = 0.68; session.squall.rainDensity = 0.82;
     session.squall.crosswindMps = 18 / KT_PER_MPS;
-    session.squall.planeX = ac.x - session.squall.nx * 110;
-    session.squall.planeZ = ac.z - session.squall.nz * 110;
-    session.damage.hullPct = 82;
-    session.damage.zones.hull = 0.82;
-    session.damage.zones.rightFloat = 0.35;
-    session.damage.floatSparkTimer = 1.0;
-    session.damage.splashTimer = 0.95;
-    session.damage.damageBanner = 'GRAZED FLOAT · -18% HULL · SINK 620 FPM / BANK 16°';
-    session.damage.bannerTimer = 3.2;
-    session.camera.mode = 'chase';
-    session.camera.heading = hdg + 0.09;
-    session.camera.pitch = -0.07;
-    session.camera.roll = 0.08;
+    session.squall.planeX = ac.x - session.squall.nx * 110; session.squall.planeZ = ac.z - session.squall.nz * 110;
+    session.damage.hullPct = 82; session.damage.zones.hull = 0.82; session.damage.zones.rightFloat = 0.35;
+    session.damage.floatSparkTimer = 1.0; session.damage.splashTimer = 0.95;
+    session.damage.damageBanner = 'GRAZED FLOAT · -18% HULL · SINK 620 FPM / BANK 16°'; session.damage.bannerTimer = 3.2;
+    session.camera.mode = 'chase'; session.camera.heading = hdg + 0.09; session.camera.pitch = -0.07; session.camera.roll = 0.08;
     session.camera.x = ac.x - Math.sin(session.camera.heading) * 23;
     session.camera.z = ac.z - Math.cos(session.camera.heading) * 23;
-    session.camera.y = ac.y + 4.2;
-    session.shotNumber = 3;
+    session.camera.y = ac.y + 4.2; session.shotNumber = 3;
     return session;
   }
 
-  // Shot 4: Cream Nautical Chart & Sortie Complete Debrief
   const completedAll = new Set(SORTIES.map((s) => s.id));
   const session = createSessionState(13, 'keelwing-mk1', completedAll);
   for (const wp of session.world.waypoints) wp.cleared = true;
-  session.activeLegIndex = 2;
-  session.ringsCleared = 3;
-  session.dropsCompleted = 1;
-  session.hoistsCompleted = 1;
-  session.landingGrade = 'GREASED';
-  session.landingFpm = -210;
-  session.fuelSavedPct = 19;
-  session.elapsedSec = 114;
-  session.score = 2640;
-  session.aircraft.fuelPct = 44;
-  session.damage.hullPct = 96;
-  session.debriefActive = true;
-  session.viewMode = 'chart';
+  session.activeLegIndex = 2; session.ringsCleared = 3; session.dropsCompleted = 1; session.hoistsCompleted = 1;
+  session.landingGrade = 'GREASED'; session.landingFpm = -210; session.fuelSavedPct = 19; session.elapsedSec = 114; session.score = 2640;
+  session.aircraft.fuelPct = 44; session.damage.hullPct = 96; session.debriefActive = true; session.viewMode = 'chart';
   session.profileHistory = [
     [0, 145, 420], [8, 98, 390], [16, 84, 355], [24, 112, 320], [32, 245, 295],
     [40, 310, 270], [48, 180, 250], [56, 76, 228], [64, 62, 205], [72, 96, 186],

@@ -52,22 +52,13 @@ export function foggedColor(rgb, fogRgb, dist, maxDist = 2600, alpha = 1) {
 
 export function createViewport(basis, width, height) {
   return {
-    pos: basis.pos,
-    right: basis.right,
-    up: basis.up,
-    forward: basis.forward,
-    focal: (height * 0.5) / Math.tan(basis.fovRad * 0.5),
-    cx: width * 0.5,
-    cy: height * 0.5,
-    w: width,
-    h: height,
+    pos: basis.pos, right: basis.right, up: basis.up, forward: basis.forward,
+    focal: (height * 0.5) / Math.tan(basis.fovRad * 0.5), cx: width * 0.5, cy: height * 0.5, w: width, h: height,
   };
 }
 
 export function toCamSpace(vp, wx, wy, wz) {
-  const dx = wx - vp.pos[0];
-  const dy = wy - vp.pos[1];
-  const dz = wz - vp.pos[2];
+  const dx = wx - vp.pos[0], dy = wy - vp.pos[1], dz = wz - vp.pos[2];
   return [
     dx * vp.right[0] + dy * vp.right[1] + dz * vp.right[2],
     dx * vp.up[0] + dy * vp.up[1] + dz * vp.up[2],
@@ -79,31 +70,19 @@ export function projectPoint(vp, wx, wy, wz, near = 0.8) {
   const c = toCamSpace(vp, wx, wy, wz);
   if (c[2] < near) return null;
   const inv = vp.focal / c[2];
-  return {
-    x: vp.cx + c[0] * inv,
-    y: vp.cy - c[1] * inv,
-    z: c[2],
-    s: inv,
-  };
+  return { x: vp.cx + c[0] * inv, y: vp.cy - c[1] * inv, z: c[2], s: inv };
 }
 
 export function clipCamPoly(pts, near = 0.8) {
   if (pts.length < 3) return null;
   const out = [];
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    const aIn = a[2] >= near;
-    const bIn = b[2] >= near;
-    if (aIn && bIn) {
-      out.push(b);
-    } else if (aIn && !bIn) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], aIn = a[2] >= near, bIn = b[2] >= near;
+    if (aIn && bIn) out.push(b);
+    else if (aIn !== bIn) {
       const t = (near - a[2]) / (b[2] - a[2]);
       out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, near]);
-    } else if (!aIn && bIn) {
-      const t = (near - a[2]) / (b[2] - a[2]);
-      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, near]);
-      out.push(b);
+      if (bIn) out.push(b);
     }
   }
   return out.length >= 3 ? out : null;
@@ -113,8 +92,7 @@ export function projectPoly(vp, worldPts, near = 0.8) {
   const camPts = new Array(worldPts.length);
   let anyIn = false;
   for (let i = 0; i < worldPts.length; i++) {
-    const p = worldPts[i];
-    const c = toCamSpace(vp, p[0], p[1], p[2]);
+    const p = worldPts[i], c = toCamSpace(vp, p[0], p[1], p[2]);
     camPts[i] = c;
     if (c[2] >= near) anyIn = true;
   }
@@ -122,21 +100,12 @@ export function projectPoly(vp, worldPts, near = 0.8) {
   const clipped = clipCamPoly(camPts, near);
   if (!clipped) return null;
   const screen = new Array(clipped.length);
-  let minX = 1e9;
-  let maxX = -1e9;
-  let minY = 1e9;
-  let maxY = -1e9;
-  let zSum = 0;
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, zSum = 0;
   for (let i = 0; i < clipped.length; i++) {
-    const c = clipped[i];
-    const inv = vp.focal / c[2];
-    const sx = vp.cx + c[0] * inv;
-    const sy = vp.cy - c[1] * inv;
+    const c = clipped[i], inv = vp.focal / c[2], sx = vp.cx + c[0] * inv, sy = vp.cy - c[1] * inv;
     screen[i] = [sx, sy];
-    if (sx < minX) minX = sx;
-    if (sx > maxX) maxX = sx;
-    if (sy < minY) minY = sy;
-    if (sy > maxY) maxY = sy;
+    if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+    if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
     zSum += c[2];
   }
   if (maxX < -40 || minX > vp.w + 40 || maxY < -40 || minY > vp.h + 40) return null;
@@ -144,23 +113,13 @@ export function projectPoly(vp, worldPts, near = 0.8) {
 }
 
 export function sunVector(biome) {
-  const az = biome.sunAzimuth ?? 1.1;
-  const el = biome.sunElevation ?? 0.34;
-  const ce = Math.cos(el);
+  const az = biome.sunAzimuth ?? 1.1, el = biome.sunElevation ?? 0.34, ce = Math.cos(el);
   return [Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce];
 }
 
 export function faceNormal(a, b, c) {
-  const ux = b[0] - a[0];
-  const uy = b[1] - a[1];
-  const uz = b[2] - a[2];
-  const vx = c[0] - a[0];
-  const vy = c[1] - a[1];
-  const vz = c[2] - a[2];
-  const nx = uy * vz - uz * vy;
-  const ny = uz * vx - ux * vz;
-  const nz = ux * vy - uy * vx;
-  const len = Math.hypot(nx, ny, nz) || 1;
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz) || 1;
   return [nx / len, ny / len, nz / len];
 }
 

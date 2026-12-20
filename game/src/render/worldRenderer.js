@@ -1,4 +1,6 @@
 import { getCameraBasis } from '../engine/cameraRig.js';
+import { computeFuelRangeM } from '../engine/flightPhysics.js';
+import { clamp, getActiveTarget } from '../engine/math.js';
 import { queueChaseAircraft, queueWaterShadowAndWake, renderCockpitInterior } from './aircraftModel.js';
 import { createViewport, DrawQueue, makeFogColor, mixHex, projectPoint } from './projection3d.js';
 import { queueClouds, queueSquallWall, renderScreenWeatherFX, renderSkyAndHorizon } from './skyWeather.js';
@@ -15,19 +17,16 @@ import {
 const sharedQueue = new DrawQueue();
 
 function drawOffscreenChevron(ctx, vp, session) {
-  const wp = session.world.waypoints[session.activeLegIndex];
+  const wp = getActiveTarget(session);
   if (!wp) return;
   const p = projectPoint(vp, wp.x, wp.y, wp.z, 1);
   if (p && p.x > 48 && p.x < vp.w - 48 && p.y > 24 && p.y < vp.h - 32) return;
-
   const dx = wp.x - session.aircraft.x, dz = wp.z - session.aircraft.z;
   const rel = ((Math.atan2(dx, dz) - session.camera.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   const side = rel >= 0 ? 1 : -1, ex = side > 0 ? vp.w - 28 : 28, ey = vp.h * 0.44;
-
   ctx.fillStyle = 'rgba(20,35,46,0.78)'; ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.roundRect(ex - 22, ey - 18, 44, 36, 5); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffb84d';
-  ctx.beginPath(); ctx.moveTo(ex + side * 11, ey - 3); ctx.lineTo(ex - side * 5, ey - 10); ctx.lineTo(ex - side * 5, ey + 4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffb84d'; ctx.beginPath(); ctx.moveTo(ex + side * 11, ey - 3); ctx.lineTo(ex - side * 5, ey - 10); ctx.lineTo(ex - side * 5, ey + 4); ctx.closePath(); ctx.fill();
   ctx.font = '700 9px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecda';
   ctx.fillText(`${Math.round(Math.hypot(dx, dz))}M`, ex, ey + 14);
 }
@@ -48,17 +47,49 @@ function drawBottomCoamingStrips(ctx, w, h, session) {
     ctx.fillStyle = '#fff3e6'; ctx.fillText(`▲  ${damage.damageBanner}  ▲`, w * 0.5, h - 13);
     return;
   }
+  const pill = (txt, x, bg, bd, fg) => {
+    ctx.font = '700 12px ui-monospace, Consolas, monospace';
+    const tw = ctx.measureText(txt).width + 24;
+    drawDockedPill(ctx, x === null ? (w - tw) * 0.5 : w - tw - 16, h - 32, tw, 24, bg, bd, fg, txt);
+  };
   if (camera.mode === 'cockpit' && aircraft.flaps > 0 && aircraft.vsiFpm < -80) {
-    const lbl = `${Math.round(aircraft.vsiFpm)} FPM · FLAPS ${aircraft.flaps}° · FLARE READY`;
-    ctx.font = '700 12px ui-monospace, Consolas, monospace';
-    const tw = ctx.measureText(lbl).width + 22;
-    drawDockedPill(ctx, w - tw - 16, h - 32, tw, 24, 'rgba(18,30,38,0.82)', 'rgba(232,168,56,0.82)', '#f8e6be', lbl);
+    pill(`${Math.round(aircraft.vsiFpm)} FPM · FLAPS ${aircraft.flaps}° · FLARE READY`, 1, 'rgba(18,30,38,0.82)', 'rgba(232,168,56,0.82)', '#f8e6be');
   }
-  if (eventBanner && eventTimer > 0) {
-    ctx.font = '700 12px ui-monospace, Consolas, monospace';
-    const tw = ctx.measureText(eventBanner).width + 28;
-    drawDockedPill(ctx, (w - tw) * 0.5, h - 32, tw, 24, 'rgba(18,38,48,0.86)', '#63f59b', '#e8fff0', eventBanner);
+  if (eventBanner && eventTimer > 0) pill(eventBanner, null, 'rgba(18,38,48,0.86)', '#63f59b', '#e8fff0');
+}
+
+function renderFuelRangeArc(ctx, vp, session) {
+  const { camera, aircraft, airframe, rule } = session;
+  const radM = clamp(185 + (computeFuelRangeM(aircraft, airframe, rule) / 18500) * 300, 175, 510);
+  const pts = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = aircraft.heading + (i / 16 - 0.5) * 1.82;
+    const pt = projectPoint(vp, aircraft.x + Math.sin(a) * radM, 0.22, aircraft.z + Math.cos(a) * radM, 4);
+    if (pt && pt.y > 0 && pt.y < vp.h + 24) pts.push(pt);
   }
+  if (pts.length < 3) return;
+  ctx.save();
+  ctx.setLineDash([12, 9]);
+  ctx.lineCap = 'round';
+  const strokeArc = (col, lw) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  };
+  strokeArc('rgba(12,24,36,0.72)', 5.2);
+  strokeArc(aircraft.fuelPct <= 30 ? 'rgba(255,146,72,0.94)' : 'rgba(255,212,92,0.94)', 2.6);
+  ctx.setLineDash([]);
+  const tagPt = pts[Math.min(pts.length - 1, Math.floor(pts.length * (camera.mode === 'cockpit' ? 0.74 : 0.06)))];
+  if (tagPt && tagPt.x > 80 && tagPt.x < vp.w - 90 && tagPt.y < vp.h - 42) {
+    const txt = aircraft.inGroundEffect ? 'FUEL RANGE · GE +39%' : aircraft.fuelPct <= 30 ? 'BINGO RANGE' : 'FUEL RANGE';
+    ctx.font = '800 10px ui-monospace, Consolas, monospace';
+    const tw = ctx.measureText(txt).width + 12;
+    drawDockedPill(ctx, tagPt.x - tw * 0.5, tagPt.y - 9, tw, 17, 'rgba(14,26,38,0.86)', '#ffd45c', '#ffe9a3', txt);
+  }
+  ctx.restore();
 }
 
 export function renderWorldFrame(canvas, session) {
@@ -70,6 +101,7 @@ export function renderWorldFrame(canvas, session) {
 
   renderSkyAndHorizon(ctx, vp, session);
   renderOceanSurface(ctx, vp, session, fogRgb);
+  renderFuelRangeArc(ctx, vp, session);
 
   sharedQueue.items.length = 0;
   queueClouds(sharedQueue, vp, session, fogRgb);
@@ -94,13 +126,17 @@ export function renderBiomeThumb(canvas, biome) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width, h = canvas.height, hy = Math.round(h * 0.56), k = h / 68;
+  const poly = (pts, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath(); ctx.fill();
+  };
 
   const sky = ctx.createLinearGradient(0, 0, 0, hy);
   sky.addColorStop(0, biome.skyTop); sky.addColorStop(1, biome.skyHorizon);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
 
-  const sx = w * 0.68, sy = hy * 0.58;
-  const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 28 * k);
+  const sx = w * 0.68, sy = hy * 0.58, sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 28 * k);
   sg.addColorStop(0, '#fff9df'); sg.addColorStop(0.4, biome.sunColor); sg.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 28 * k, 0, Math.PI * 2); ctx.fill();
 
@@ -119,21 +155,19 @@ export function renderBiomeThumb(canvas, biome) {
     ctx.fillStyle = biome.cliffShade; ctx.fillRect(14, hy - 28 * k, 13, 30 * k); ctx.fillRect(48, hy - 28 * k, 13, 30 * k); ctx.fillRect(10, hy - 34 * k, 56, 9 * k);
     ctx.fillStyle = biome.cliffBase; ctx.fillRect(w - 42, hy - 38 * k, 22, 40 * k);
   } else if (st === 'glacier') {
-    ctx.fillStyle = biome.cliffBase;
-    ctx.beginPath(); ctx.moveTo(10, hy + 2); ctx.lineTo(18, hy - 22 * k); ctx.lineTo(66, hy - 22 * k); ctx.lineTo(74, hy + 2); ctx.closePath(); ctx.fill();
+    poly([[10, hy + 2], [18, hy - 22 * k], [66, hy - 22 * k], [74, hy + 2]], biome.cliffBase);
     ctx.fillStyle = biome.capColor; ctx.fillRect(18, hy - 26 * k, 48, 5 * k);
   } else if (st === 'atoll') {
     ctx.fillStyle = biome.cliffBase; ctx.beginPath(); ctx.ellipse(46, hy + 1, 34, 7 * k, 0, Math.PI, Math.PI * 2); ctx.fill();
     ctx.fillStyle = biome.capColor; ctx.beginPath(); ctx.ellipse(46, hy - 3 * k, 22, 7 * k, 0, Math.PI, Math.PI * 2); ctx.fill();
   } else {
-    ctx.fillStyle = biome.cliffShade; ctx.beginPath(); ctx.moveTo(0, hy + 2); ctx.lineTo(28, hy - 34 * k); ctx.lineTo(62, hy + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = biome.cliffBase; ctx.beginPath(); ctx.moveTo(26, hy + 2); ctx.lineTo(54, hy - 25 * k); ctx.lineTo(88, hy + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = biome.capColor; ctx.beginPath(); ctx.moveTo(19, hy - 21 * k); ctx.lineTo(28, hy - 34 * k); ctx.lineTo(37, hy - 20 * k); ctx.closePath(); ctx.fill();
+    poly([[0, hy + 2], [28, hy - 34 * k], [62, hy + 2]], biome.cliffShade);
+    poly([[26, hy + 2], [54, hy - 25 * k], [88, hy + 2]], biome.cliffBase);
+    poly([[19, hy - 21 * k], [28, hy - 34 * k], [37, hy - 20 * k]], biome.capColor);
   }
 
   const lx = w - 28, ly = hy + 2;
-  ctx.fillStyle = biome.cliffShade;
-  ctx.beginPath(); ctx.moveTo(lx - 20, ly); ctx.lineTo(lx - 7, ly - 10 * k); ctx.lineTo(lx + 16, ly - 8 * k); ctx.lineTo(lx + 26, ly); ctx.closePath(); ctx.fill();
+  poly([[lx - 20, ly], [lx - 7, ly - 10 * k], [lx + 16, ly - 8 * k], [lx + 26, ly]], biome.cliffShade);
   for (let b = 0; b < 4; b++) {
     ctx.fillStyle = b % 2 === 0 ? biome.lighthouseColor : '#f5efe2';
     ctx.fillRect(lx - 3.5, ly - (14 + b * 5.2) * k, 7, 5.4 * k);

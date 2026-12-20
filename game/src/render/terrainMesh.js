@@ -1,4 +1,4 @@
-import { activeTargetDistanceM } from '../engine/math.js';
+import { activeTargetDistanceM, getActiveTarget } from '../engine/math.js';
 import {
   clamp,
   faceNormal,
@@ -61,7 +61,8 @@ function addFace(queue, vp, pts, baseRgb, sv, fogRgb, dist, rimRgb = null, shade
   let col = shadeRgb(baseRgb, 0.54 + Math.max(0, ndotl) * 0.64);
   if (rimRgb && ndotl > 0.28) col = mixRgb(col, rimRgb, (ndotl - 0.28) * 0.72);
   else if (shadeRgbCol && ndotl < 0.08) col = mixRgb(col, shadeRgbCol, clamp((0.08 - ndotl) * 0.78, 0, 0.58));
-  queue.addPoly(proj.pts, proj.depth, foggedColor(col, fogRgb, dist, 2700, 1));
+  const ink = dist < 1700 ? foggedColor([23, 37, 52], fogRgb, dist, 2200, 0.75) : null;
+  queue.addPoly(proj.pts, proj.depth, foggedColor(col, fogRgb, dist, 2700, 1), ink, 1.25);
 }
 
 export function queueTerrainFeatures(queue, vp, session, fogRgb) {
@@ -77,36 +78,27 @@ export function queueTerrainFeatures(queue, vp, session, fogRgb) {
   const st = biome.terrainStyle;
 
   for (let i = 0; i < world.terrainFeatures.length; i++) {
-    const f = world.terrainFeatures[i];
-    const dist = Math.hypot(f.x - vp.pos[0], f.z - vp.pos[2]);
+    const f = world.terrainFeatures[i], dist = Math.hypot(f.x - vp.pos[0], f.z - vp.pos[2]);
     if (dist > 2800 || (f.x - vp.pos[0]) * vp.forward[0] + (f.z - vp.pos[2]) * vp.forward[2] < -f.radius * 1.4) continue;
 
     const sides = f.sides || 6, isIce = f.kind === 'iceberg', flatTop = isIce || st === 'basalt' || st === 'atoll';
-    const topRatio = isIce ? 0.76 : st === 'basalt' ? 0.56 : st === 'atoll' ? 0.62 : 0.42;
-    const shH = isIce ? f.height * 0.88 : f.height * 0.64;
+    const topRatio = isIce ? 0.76 : st === 'basalt' ? 0.56 : st === 'atoll' ? 0.62 : 0.42, shH = isIce ? f.height * 0.88 : f.height * 0.64;
     const base = [], top = [];
     for (let s = 0; s < sides; s++) {
-      const a = f.rotation + (s / sides) * Math.PI * 2;
-      const jag = isIce ? 0.92 + ((s * 3 + i) % 3) * 0.08 : 0.82 + ((s * 5 + i) % 4) * 0.11;
+      const a = f.rotation + (s / sides) * Math.PI * 2, jag = isIce ? 0.92 + ((s * 3 + i) % 3) * 0.08 : 0.82 + ((s * 5 + i) % 4) * 0.11;
       const r0 = f.radius * jag, r1 = r0 * topRatio;
       base.push([f.x + Math.cos(a) * r0, -0.5, f.z + Math.sin(a) * r0]);
       top.push([f.x + Math.cos(a) * r1, isIce ? f.height : shH, f.z + Math.sin(a) * r1]);
     }
-
-    if (dist < 1750) {
-      const surf = projectPoly(vp, base.map((p) => [f.x + (p[0] - f.x) * 1.12, 0.09, f.z + (p[2] - f.z) * 1.12]), 2);
-      if (surf) queue.addPoly(surf.pts, surf.depth + 10, foggedColor(foamRgb, fogRgb, dist, 2200, 0.34));
-    }
-    if (st === 'atoll' && dist < 1600) {
-      const reef = projectPoly(vp, base.map((p) => [f.x + (p[0] - f.x) * 1.32, 0.05, f.z + (p[2] - f.z) * 1.32]), 2);
-      if (reef) queue.addPoly(reef.pts, reef.depth + 12, foggedColor(shlRgb, fogRgb, dist, 2400, 0.75));
-    }
+    const scalePoly = (sc, y, dOff, col) => {
+      const p = projectPoly(vp, base.map((pt) => [f.x + (pt[0] - f.x) * sc, y, f.z + (pt[2] - f.z) * sc]), 2);
+      if (p) queue.addPoly(p.pts, p.depth + dOff, col);
+    };
+    if (dist < 1750) scalePoly(1.12, 0.09, 10, foggedColor(foamRgb, fogRgb, dist, 2200, 0.34));
+    if (st === 'atoll' && dist < 1600) scalePoly(1.32, 0.05, 12, foggedColor(shlRgb, fogRgb, dist, 2400, 0.75));
 
     const sideRgb = isIce ? mixRgb(rockRgb, [155, 200, 224], 0.55) : rockRgb;
-    for (let s = 0; s < sides; s++) {
-      const n = (s + 1) % sides;
-      addFace(queue, vp, [base[s], base[n], top[n], top[s]], sideRgb, sv, fogRgb, dist, rimRgb, shadeCol);
-    }
+    for (let s = 0; s < sides; s++) addFace(queue, vp, [base[s], base[(s + 1) % sides], top[(s + 1) % sides], top[s]], sideRgb, sv, fogRgb, dist, rimRgb, shadeCol);
     if (flatTop) {
       const crown = projectPoly(vp, top, 1.5);
       if (crown) queue.addPoly(crown.pts, crown.depth - 1, foggedColor(capRgb, fogRgb, dist, 2600, 1));
@@ -183,6 +175,8 @@ export function queueLighthouses(queue, vp, session, fogRgb) {
         const w0 = wb + (wt - wb) * t0, w1 = wb + (wt - wb) * t1;
         quadPath(ctx, [[base.x - w0, y0], [base.x + w0, y0], [top.x + w1, y1], [top.x - w1, y1]], b % 2 === 0 ? col0 : col1);
       }
+      ctx.strokeStyle = '#172534'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(base.x - wb, base.y); ctx.lineTo(top.x - wt, top.y); ctx.lineTo(top.x + wt, top.y); ctx.lineTo(base.x + wb, base.y); ctx.closePath(); ctx.stroke();
       ctx.fillStyle = '#1d262e';
       ctx.fillRect(top.x - wt * 1.45, top.y - 2, wt * 2.9, Math.max(2.5, wt * 0.45));
       const lampY = top.y - Math.max(3, wt * 0.85), rg = Math.max(7, wt * 3.8 * (1 + night * 0.8));
@@ -207,8 +201,7 @@ export function queueHarborRunway(queue, vp, session, fogRgb) {
   const hw = rw.width * 0.46;
 
   const lane = projectPoly(vp, [
-    [rw.thresholdX - rx * hw, 0.12, rw.thresholdZ - rz * hw],
-    [rw.thresholdX + rx * hw, 0.12, rw.thresholdZ + rz * hw],
+    [rw.thresholdX - rx * hw, 0.12, rw.thresholdZ - rz * hw], [rw.thresholdX + rx * hw, 0.12, rw.thresholdZ + rz * hw],
     [rw.thresholdX + fx * rw.length + rx * hw, 0.12, rw.thresholdZ + fz * rw.length + rz * hw],
     [rw.thresholdX + fx * rw.length - rx * hw, 0.12, rw.thresholdZ + fz * rw.length - rz * hw],
   ], 3);
@@ -216,18 +209,12 @@ export function queueHarborRunway(queue, vp, session, fogRgb) {
 
   for (const off of [-18, -8, 8, 18]) {
     const bx = rw.thresholdX + rx * off, bz = rw.thresholdZ + rz * off;
-    const bar = projectPoly(vp, [
-      [bx - rx * 2.2, 0.18, bz - rz * 2.2], [bx + rx * 2.2, 0.18, bz + rz * 2.2],
-      [bx + fx * 16 + rx * 2.2, 0.18, bz + fz * 16 + rz * 2.2], [bx + fx * 16 - rx * 2.2, 0.18, bz + fz * 16 - rz * 2.2],
-    ], 2);
+    const bar = projectPoly(vp, [[bx - rx * 2.2, 0.18, bz - rz * 2.2], [bx + rx * 2.2, 0.18, bz + rz * 2.2], [bx + fx * 16 + rx * 2.2, 0.18, bz + fz * 16 + rz * 2.2], [bx + fx * 16 - rx * 2.2, 0.18, bz + fz * 16 - rz * 2.2]], 2);
     if (bar) queue.addPoly(bar.pts, bar.depth, 'rgba(248,250,252,0.72)');
   }
 
   const dx = rw.thresholdX + fx * (rw.length + 28), dz = rw.thresholdZ + fz * (rw.length + 28);
-  const dock = projectPoly(vp, [
-    [dx - rx * 28, 1.4, dz - rz * 28], [dx + rx * 28, 1.4, dz + rz * 28],
-    [dx + fx * 22 + rx * 28, 1.4, dz + fz * 22 + rz * 28], [dx + fx * 22 - rx * 28, 1.4, dz + fz * 22 - rz * 28],
-  ], 3);
+  const dock = projectPoly(vp, [[dx - rx * 28, 1.4, dz - rz * 28], [dx + rx * 28, 1.4, dz + rz * 28], [dx + fx * 22 + rx * 28, 1.4, dz + fz * 22 + rz * 28], [dx + fx * 22 - rx * 28, 1.4, dz + fz * 22 - rz * 28]], 3);
   if (dock) queue.addPoly(dock.pts, dock.depth, '#78573c', '#3c2a1c', 1.2);
 
   for (const b of rw.buoys) {
@@ -235,8 +222,7 @@ export function queueHarborRunway(queue, vp, session, fogRgb) {
     if (d > 2600) continue;
     const p = projectPoint(vp, b.x, 0.8, b.z, 2);
     if (!p) continue;
-    const r = clamp(2.1 * p.s, 2.2, 11);
-    const col = foggedColor(hexToRgb(b.side < 0 ? '#e04f3e' : '#35b878'), fogRgb, d, 2600, 1);
+    const r = clamp(2.1 * p.s, 2.2, 11), col = foggedColor(hexToRgb(b.side < 0 ? '#e04f3e' : '#35b878'), fogRgb, d, 2600, 1);
     const lamp = b.side < 0 ? '#ff7c6b' : '#7cf2a8';
     queue.addCustom(p.z, (ctx) => {
       ctx.fillStyle = '#222d36'; ctx.fillRect(p.x - r * 0.9, p.y, r * 1.8, Math.max(2, r * 0.5));
@@ -269,10 +255,7 @@ export function queueRescueRafts(queue, vp, session) {
   for (const raft of world.rescueRafts) {
     if (Math.hypot(raft.x - vp.pos[0], raft.z - vp.pos[2]) > 1800) continue;
     const pts = [];
-    for (let s = 0; s < 8; s++) {
-      const a = (s / 8) * Math.PI * 2;
-      pts.push([raft.x + Math.cos(a) * 5.4, 0.35, raft.z + Math.sin(a) * 5.4]);
-    }
+    for (let s = 0; s < 8; s++) { const a = (s / 8) * Math.PI * 2; pts.push([raft.x + Math.cos(a) * 5.4, 0.35, raft.z + Math.sin(a) * 5.4]); }
     const proj = projectPoly(vp, pts, 2);
     if (proj) queue.addPoly(proj.pts, proj.depth, raft.hoisted ? '#49b675' : '#ff6b2b', '#2c1910', 1.6);
     if (raft.hoisted) continue;
@@ -286,8 +269,7 @@ export function queueRescueRafts(queue, vp, session) {
           basePt.y + (topPt.y - basePt.y) * t, clamp((2.6 + t * 6.5) * basePt.s, 4, 24),
           `rgba(255,${Math.round(138 + t * 35)},56,${(0.56 * (1 - t * 0.65)).toFixed(2)})`);
       }
-      const rg = Math.max(10, basePt.s * 5.5);
-      const g = ctx.createRadialGradient(basePt.x, basePt.y, 1, basePt.x, basePt.y, rg);
+      const rg = Math.max(10, basePt.s * 5.5), g = ctx.createRadialGradient(basePt.x, basePt.y, 1, basePt.x, basePt.y, rg);
       g.addColorStop(0, '#fff7cf'); g.addColorStop(0.35, '#ff7b29'); g.addColorStop(1, 'rgba(255,107,43,0)');
       fillCircle(ctx, basePt.x, basePt.y, rg, g);
     });
@@ -307,14 +289,11 @@ function drawDistPill(ctx, x, y, text, border) {
 }
 
 export function queueTargetRings(queue, vp, session) {
-  const { world, activeLegIndex } = session;
-  const activeDistM = Math.round(activeTargetDistanceM(session));
-  for (let i = 0; i < world.waypoints.length; i++) {
-    const wp = world.waypoints[i];
+  const { world } = session, activeWp = getActiveTarget(session), activeDistM = Math.round(activeTargetDistanceM(session));
+  for (const wp of world.waypoints) {
     if (wp.cleared || wp.type === 'landing') continue;
-    const isActive = i === activeLegIndex;
-    const camDist = Math.hypot(wp.x - vp.pos[0], wp.z - vp.pos[2]);
-    if (camDist > 2600) continue;
+    const isActive = activeWp && wp.index === activeWp.index && session.tacticalMode !== 'divert';
+    if (Math.hypot(wp.x - vp.pos[0], wp.z - vp.pos[2]) > 2600) continue;
 
     if (wp.type === 'rescue') {
       if (isActive) {
@@ -324,8 +303,7 @@ export function queueTargetRings(queue, vp, session) {
       continue;
     }
 
-    const rx = Math.cos(wp.heading), rz = -Math.sin(wp.heading);
-    const segs = 20, rOut = wp.radius * 0.62, rIn = rOut * 0.84;
+    const rx = Math.cos(wp.heading), rz = -Math.sin(wp.heading), segs = 20, rOut = wp.radius * 0.62, rIn = rOut * 0.84;
     const center = projectPoint(vp, wp.x, wp.y, wp.z, 3);
     if (!center) continue;
     const outer = [], inner = [];
@@ -341,20 +319,16 @@ export function queueTargetRings(queue, vp, session) {
     queue.addCustom(center.z, (ctx) => {
       ctx.strokeStyle = isActive ? 'rgba(255,209,102,0.36)' : 'rgba(232,168,56,0.18)';
       ctx.lineWidth = Math.max(4, (outer[0].s || 1) * 4.5);
-      ctx.beginPath();
-      ctx.moveTo(outer[0].x, outer[0].y);
+      ctx.beginPath(); ctx.moveTo(outer[0].x, outer[0].y);
       for (let s = 1; s < segs; s++) ctx.lineTo(outer[s].x, outer[s].y);
       ctx.closePath(); ctx.stroke();
 
       for (let s = 0; s < segs; s++) {
         const n = (s + 1) % segs;
-        const fill = s % 2 === 0 ? (isActive ? '#ffd166' : '#d49b3b') : (isActive ? '#f29f29' : '#b57b24');
-        quadPath(ctx, [[outer[s].x, outer[s].y], [outer[n].x, outer[n].y], [inner[n].x, inner[n].y], [inner[s].x, inner[s].y]], fill);
+        quadPath(ctx, [[outer[s].x, outer[s].y], [outer[n].x, outer[n].y], [inner[n].x, inner[n].y], [inner[s].x, inner[s].y]],
+          s % 2 === 0 ? (isActive ? '#ffd166' : '#d49b3b') : (isActive ? '#f29f29' : '#b57b24'));
       }
-      if (isActive) {
-        const ly = Math.max(...outer.map((p) => p.y)) + 16;
-        drawDistPill(ctx, center.x, ly, `${activeDistM}M`, '#ffd166');
-      }
+      if (isActive) drawDistPill(ctx, center.x, Math.max(...outer.map((p) => p.y)) + 16, `${activeDistM}M`, '#ffd166');
     });
   }
 }

@@ -201,7 +201,20 @@ export function stepFlightPhysics(state, input, airframe, weather, world, dt) {
   state.fuelBurnPerSec = burnPerSec;
   state.fuel = Math.max(0, state.fuel - burnPerSec * step);
   state.fuelPct = (state.fuel / airframe.fuelCap) * 100;
-  state.fuelBingo = state.fuelPct <= 22;
+  state.fuelBingo = state.fuelPct <= 30;
 
   return state;
+}
+
+export function computeFuelRangeM(aircraft, airframe, weather) {
+  const baseBurn = 0.28 * airframe.burnRate * (0.28 + (aircraft.manifold ?? 0.6) * 0.88);
+  const altMult = aircraft.inGroundEffect
+    ? 0.72
+    : (aircraft.altitudeFt ?? 150) > HIGH_ALT_PENALTY_FT
+      ? 1 + Math.min(0.24, (aircraft.altitudeFt - HIGH_ALT_PENALTY_FT) / 2200)
+      : 1.0;
+  const burn = Math.max(0.06, baseBurn * altMult * (weather?.massMult ?? 1));
+  const windPenalty = Math.max(0.75, 1 - (weather?.windBaseMps ?? 2) * 0.012);
+  const speed = Math.max(18, aircraft.airspeedMps || airframe.cruiseKt / KT_PER_MPS) * windPenalty;
+  return (aircraft.fuel / burn) * speed;
 }

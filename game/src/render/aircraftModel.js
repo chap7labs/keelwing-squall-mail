@@ -23,14 +23,14 @@ function toW(f, lx, ly, lz) {
   ];
 }
 
-function qPart(queue, vp, f, localPts, baseRgb, sv, alpha = 1, stroke = null) {
+function qPart(queue, vp, f, localPts, baseRgb, sv, alpha = 1, stroke = '#101b28') {
   const wPts = localPts.map((p) => toW(f, p[0], p[1], p[2]));
   const proj = projectPoly(vp, wPts, 0.5);
   if (!proj) return;
   const n = faceNormal(wPts[0], wPts[1], wPts[2]);
   const ndotl = clamp(n[0] * sv[0] + n[1] * sv[1] + n[2] * sv[2], -0.45, 1);
   const c = shadeRgb(baseRgb, 0.62 + Math.max(0, ndotl) * 0.48);
-  queue.addPoly(proj.pts, proj.depth, rgbCss(c[0], c[1], c[2], alpha), stroke, 0.9);
+  queue.addPoly(proj.pts, proj.depth, rgbCss(c[0], c[1], c[2], alpha), stroke, 1.55);
 }
 
 export function queueWaterShadowAndWake(queue, vp, session) {
@@ -76,9 +76,7 @@ export function queueWaterShadowAndWake(queue, vp, session) {
 }
 
 function drawPropBlur(ctx, cx, cy, r, angle, sv, hx, hy) {
-  ctx.fillStyle = 'rgba(218,228,236,0.22)';
-  ctx.strokeStyle = 'rgba(245,248,252,0.40)';
-  ctx.lineWidth = 1.4;
+  ctx.fillStyle = 'rgba(218,228,236,0.22)'; ctx.strokeStyle = 'rgba(245,248,252,0.40)'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   for (let b = 0; b < 3; b++) {
     const a = angle + (b * Math.PI * 2) / 3;
@@ -90,6 +88,24 @@ function drawPropBlur(ctx, cx, cy, r, angle, sv, hx, hy) {
     ctx.fillStyle = sv[1] > 0.2 ? '#d8a648' : '#7b6232';
     ctx.beginPath(); ctx.arc(hx, hy, Math.max(2, r * 0.22), 0, Math.PI * 2); ctx.fill();
   }
+}
+
+function drawVortex(queue, vp, f, xT, yT, ac) {
+  if (Math.abs(ac.roll) <= 0.1 && !ac.inGroundEffect) return;
+  const pts = [];
+  for (let k = 0; k < 5; k++) {
+    const pt = projectPoint(vp, ...toW(f, xT, yT + Math.sin(k * 0.8 + ac.propAngle) * 0.18, -0.55 - k * 2.8), 0.5);
+    if (pt) pts.push(pt);
+  }
+  if (pts.length < 2) return;
+  queue.addCustom(pts[0].z + 0.4, (ctx) => {
+    ctx.lineCap = 'round';
+    for (let k = 0; k < pts.length - 1; k++) {
+      ctx.strokeStyle = `rgba(226,246,255,${(0.46 * (1 - k / pts.length)).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1.2, (pts[k].s || 1) * (0.45 - k * 0.07));
+      ctx.beginPath(); ctx.moveTo(pts[k].x, pts[k].y); ctx.lineTo(pts[k + 1].x, pts[k + 1].y); ctx.stroke();
+    }
+  });
 }
 
 export function queueChaseAircraft(queue, vp, session) {
@@ -148,6 +164,7 @@ export function queueChaseAircraft(queue, vp, session) {
       ctx.fillStyle = side < 0 ? '#ff4d42' : '#4ef28c';
       ctx.beginPath(); ctx.arc(nav.x, nav.y, clamp(1.1 * nav.s, 2.2, 5), 0, Math.PI * 2); ctx.fill();
     });
+    drawVortex(queue, vp, f, xT, yT, ac);
   }
 
   const tailPt = projectPoint(vp, ...toW(f, 0, 3.65, -6.2 * sL), 0.5);
@@ -188,14 +205,11 @@ export function renderCockpitInterior(ctx, vp, session) {
   const ac = session.aircraft, af = session.airframe, night = session.rule?.nightFactor ?? 0, rain = session.squall?.rainDensity ?? 0;
   const w = vp.w, h = vp.h, f = makeAircraftFrame(ac), sW = (af.wingspan || 22) / 22, sv = sunVector(session.biome);
 
-  // Twin exterior wing leading edges + radial engine cowlings + spinning blurred prop arcs inside side panes
   for (const side of [-1, 1]) {
     const ePt = projectPoint(vp, ...toW(f, side * 2.55 * sW, 1.45, 3.0), 0.2);
-    const wOut = projectPoint(vp, ...toW(f, side * 9.5 * sW, 1.85, 1.2), 0.2);
-    const wIn = projectPoint(vp, ...toW(f, side * 0.65, 1.35, 2.5), 0.2);
+    const wOut = projectPoint(vp, ...toW(f, side * 9.5 * sW, 1.85, 1.2), 0.2), wIn = projectPoint(vp, ...toW(f, side * 0.65, 1.35, 2.5), 0.2);
     if (!ePt || !wOut || !wIn) continue;
-    ctx.strokeStyle = night > 0.4 ? '#6e767d' : af.deckColor;
-    ctx.lineWidth = 15; ctx.lineCap = 'round';
+    ctx.strokeStyle = night > 0.4 ? '#6e767d' : af.deckColor; ctx.lineWidth = 15; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(wIn.x, wIn.y); ctx.lineTo(wOut.x, wOut.y); ctx.stroke();
     const rx = Math.max(30, 1.48 * ePt.s);
     ctx.fillStyle = '#1e252c'; ctx.beginPath(); ctx.arc(ePt.x, ePt.y, rx * 0.48, 0, Math.PI * 2); ctx.fill();
@@ -208,44 +222,27 @@ export function renderCockpitInterior(ctx, vp, session) {
 
   if (rain > 0.14) {
     ctx.fillStyle = 'rgba(225,242,255,0.38)';
-    for (let i = 0; i < 24; i++) {
-      ctx.beginPath(); ctx.ellipse(((i * 199 + 41) % (w - 160)) + 80, ((i * 113 + 27) % (h - 140)) + 40, 2, 4.5, 0.25, 0, Math.PI * 2); ctx.fill();
-    }
+    for (let i = 0; i < 24; i++) { ctx.beginPath(); ctx.ellipse(((i * 199 + 41) % (w - 160)) + 80, ((i * 113 + 27) % (h - 140)) + 40, 2, 4.5, 0.25, 0, Math.PI * 2); ctx.fill(); }
   }
 
-  const frameCol = night > 0.4 ? '#1b201d' : '#242925';
-  const bevelCol = night > 0.4 ? '#363d38' : '#404841';
-  ctx.fillStyle = frameCol;
-  ctx.beginPath();
+  const frameCol = night > 0.4 ? '#1b201d' : '#242925', bevelCol = night > 0.4 ? '#363d38' : '#404841';
+  ctx.fillStyle = frameCol; ctx.beginPath();
   ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, h); ctx.lineTo(w - 34, h);
-  ctx.lineTo(w - 76, 46); ctx.lineTo(76, 46); ctx.lineTo(34, h); ctx.lineTo(0, h);
-  ctx.closePath(); ctx.fill();
+  ctx.lineTo(w - 76, 46); ctx.lineTo(76, 46); ctx.lineTo(34, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
 
-  // Wide panoramic center windscreen flanked by two slim outer A-pillar struts (zero center bar!)
   for (const [x0, y0, x1, y1, lw] of [[186, 0, 148, h, 14], [w - 186, 0, w - 148, h, 14]]) {
-    ctx.strokeStyle = frameCol; ctx.lineWidth = lw;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = bevelCol; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x0 + 4, y0); ctx.lineTo(x1 + 4, y1); ctx.stroke();
+    ctx.strokeStyle = frameCol; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = bevelCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + 4, y0); ctx.lineTo(x1 + 4, y1); ctx.stroke();
   }
-
   ctx.fillStyle = '#6c736b';
   for (let rx = 92; rx <= w - 92; rx += 54) { ctx.beginPath(); ctx.arc(rx, 24, 2.2, 0, Math.PI * 2); ctx.fill(); }
 
-  // Subtle curved flying-boat nose bow cowl peaking above lower glareshield
-  ctx.fillStyle = night > 0.4 ? '#5c5852' : af.deckColor;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.36, h - 18);
-  ctx.quadraticCurveTo(w * 0.5, h - 38, w * 0.64, h - 18);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = af.hullColor;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(w * 0.5, h - 28); ctx.lineTo(w * 0.5, h - 18); ctx.stroke();
+  ctx.fillStyle = night > 0.4 ? '#5c5852' : af.deckColor; ctx.beginPath();
+  ctx.moveTo(w * 0.36, h - 18); ctx.quadraticCurveTo(w * 0.5, h - 38, w * 0.64, h - 18); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = af.hullColor; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(w * 0.5, h - 28); ctx.lineTo(w * 0.5, h - 18); ctx.stroke();
 
   ctx.fillStyle = '#1b201c'; ctx.fillRect(0, h - 18, w, 18);
-  ctx.fillStyle = night > 0.4 ? 'rgba(255,184,77,0.16)' : 'rgba(255,230,175,0.05)';
-  ctx.fillRect(0, h - 22, w, 22);
+  ctx.fillStyle = night > 0.4 ? 'rgba(255,184,77,0.16)' : 'rgba(255,230,175,0.05)'; ctx.fillRect(0, h - 22, w, 22);
 
   const cx = w * 0.5, cy = h - 26;
   ctx.fillStyle = '#1d221f'; ctx.strokeStyle = '#535b54'; ctx.lineWidth = 1.8;

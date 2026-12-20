@@ -1,198 +1,242 @@
-import { activeTargetDistanceM } from '../engine/math.js';
-import { clamp } from './projection3d.js';
+import { activeTargetDistanceM, clamp, getActiveTarget } from '../engine/math.js';
 
 const MONO = 'ui-monospace,Consolas,monospace';
-function tickLine(ctx, x0, y0, x1, y1, col, lw) {
+const tickLine = (ctx, x0, y0, x1, y1, col, lw) => {
   ctx.strokeStyle = col; ctx.lineWidth = lw;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-}
-function rRect(ctx, x, y, w, h, rad, fill, stroke) {
+};
+const rRect = (ctx, x, y, w, h, rad, fill, stroke) => {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, rad);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
-}
+};
+const fillCirc = (ctx, x, y, r, fill) => {
+  ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+};
 
 function drawBezel(ctx, cx, cy, r, night) {
-  ctx.fillStyle = '#121613'; ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.fill();
+  fillCirc(ctx, cx, cy, r + 4.5, '#121613');
   const rim = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
   rim.addColorStop(0, '#5a645a'); rim.addColorStop(1, '#1b1f1c');
-  ctx.strokeStyle = rim; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rim; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(cx, cy, r + 1.8, 0, Math.PI * 2); ctx.stroke();
 
   const face = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
   face.addColorStop(0, night > 0.3 ? '#252c23' : '#1e2420'); face.addColorStop(1, '#0e110f');
-  ctx.fillStyle = face; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  fillCirc(ctx, cx, cy, r, face);
 
   const lamp = ctx.createRadialGradient(cx, cy - r * 0.45, 4, cx, cy, r);
   lamp.addColorStop(0, `rgba(255,198,108,${(0.12 + night * 0.14).toFixed(2)})`); lamp.addColorStop(1, 'rgba(255,190,96,0)');
-  ctx.fillStyle = lamp; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  fillCirc(ctx, cx, cy, r, lamp);
 
-  const sc = r * 0.94; ctx.fillStyle = '#5b635b';
-  for (const [sx, sy] of [[-sc, -sc], [sc, -sc], [-sc, sc], [sc, sc]]) {
-    ctx.beginPath(); ctx.arc(cx + sx, cy + sy, 2.1, 0, Math.PI * 2); ctx.fill();
-  }
+  const sc = r * 0.94;
+  for (const [sx, sy] of [[-sc, -sc], [sc, -sc], [-sc, sc], [sc, sc]]) fillCirc(ctx, cx + sx, cy + sy, 2, '#5b635b');
 }
 
-function drawGlassAndDrum(ctx, cx, cy, r, title, valStr, valCol = '#ffcf70', drumW = 36) {
-  ctx.fillStyle = '#9db0a0'; ctx.font = '700 8px system-ui,sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(title, cx, cy - 15);
+function drawGlassAndDrum(ctx, cx, cy, r, title, valStr, valCol = '#ffcf70', drumW = 34) {
+  ctx.fillStyle = '#9db0a0'; ctx.font = '700 7.5px system-ui,sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(title, cx, cy - 14);
   if (valStr !== null) {
-    ctx.fillStyle = '#090c0a'; ctx.fillRect(cx - drumW * 0.5, cy + 12, drumW, 14);
-    ctx.fillStyle = valCol; ctx.font = `700 10px ${MONO}`; ctx.fillText(valStr, cx, cy + 19);
+    ctx.fillStyle = '#090c0a'; ctx.fillRect(cx - drumW * 0.5, cy + 11, drumW, 13);
+    ctx.fillStyle = valCol; ctx.font = `700 9.5px ${MONO}`; ctx.fillText(valStr, cx, cy + 18);
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.arc(cx, cy, r - 4, -Math.PI * 0.82, -Math.PI * 0.35); ctx.stroke();
 }
 
-function drawNeedle(ctx, cx, cy, angle, len, tail = 10, color = '#f6f1e4', width = 2.3) {
+function drawNeedle(ctx, cx, cy, angle, len, tail = 9, color = '#f6f1e4', width = 2.2) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.lineCap = 'round';
-  tickLine(ctx, -tail + 1.5, 1.5, len + 1.5, 1.5, 'rgba(0,0,0,0.55)', width + 1.2);
+  tickLine(ctx, -tail + 1.5, 1.5, len + 1.5, 1.5, 'rgba(0,0,0,0.55)', width + 1.1);
   tickLine(ctx, -tail, 0, len, 0, color, width);
-  ctx.fillStyle = '#2c312d'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2c312d'; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
 function drawASI(ctx, cx, cy, r, ac, af, night) {
   drawBezel(ctx, cx, cy, r, night);
   const kToA = (k) => Math.PI * 0.72 + clamp((k - 20) / 170, 0, 1) * Math.PI * 1.56;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.8;
   for (const [k0, k1, col] of [[20, af.stallKt, '#d9483b'], [af.stallKt, af.cruiseKt + 24, '#38b578'], [af.cruiseKt + 24, af.redlineKt, '#e8a838'], [af.redlineKt, 190, '#e04538']]) {
-    ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r - 6, kToA(k0), kToA(k1)); ctx.stroke();
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r - 5.5, kToA(k0), kToA(k1)); ctx.stroke();
   }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 9px ${MONO}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 8.5px ${MONO}`;
   for (let k = 20; k <= 180; k += 20) {
     const a = kToA(k), ca = Math.cos(a), sa = Math.sin(a);
-    tickLine(ctx, cx + ca * (r - 12), cy + sa * (r - 12), cx + ca * (r - 4), cy + sa * (r - 4), '#efe8d8', 1.5);
-    ctx.fillStyle = '#efe8d8'; ctx.fillText(String(k), cx + ca * (r - 21), cy + sa * (r - 21));
+    tickLine(ctx, cx + ca * (r - 11), cy + sa * (r - 11), cx + ca * (r - 3.5), cy + sa * (r - 3.5), '#efe8d8', 1.4);
+    ctx.fillStyle = '#efe8d8'; ctx.fillText(String(k), cx + ca * (r - 19), cy + sa * (r - 19));
   }
-  drawGlassAndDrum(ctx, cx, cy, r, 'ASI KT', String(Math.round(ac.airspeedKt)), '#ffcf70', 30);
-  drawNeedle(ctx, cx, cy, kToA(ac.airspeedKt), r - 13, 9);
+  drawGlassAndDrum(ctx, cx, cy, r, 'ASI KT', String(Math.round(ac.airspeedKt)), '#ffcf70', 28);
+  drawNeedle(ctx, cx, cy, kToA(ac.airspeedKt), r - 12, 8);
 }
 
 function drawAI(ctx, cx, cy, r, ac, night) {
   drawBezel(ctx, cx, cy, r, night);
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r - 4, 0, Math.PI * 2); ctx.clip();
   ctx.translate(cx, cy); ctx.rotate(-ac.roll);
-  const ps = clamp(ac.pitch * 95, -r * 0.7, r * 0.7);
+  const ps = clamp(ac.pitch * 90, -r * 0.7, r * 0.7);
   ctx.fillStyle = night > 0.4 ? '#22476b' : '#3a7fb8'; ctx.fillRect(-r * 1.5, -r * 1.5 + ps, r * 3, r * 1.5);
   ctx.fillStyle = night > 0.4 ? '#2b241d' : '#634f39'; ctx.fillRect(-r * 1.5, ps, r * 3, r * 1.5);
   tickLine(ctx, -r, ps, r, ps, '#f8f2e4', 1.8);
   for (const d of [-20, -10, 10, 20]) {
-    const hw = Math.abs(d) === 20 ? 15 : 10;
-    tickLine(ctx, -hw, ps - d * 1.25, hw, ps - d * 1.25, '#f8f2e4', 1.2);
+    const hw = Math.abs(d) === 20 ? 14 : 9;
+    tickLine(ctx, -hw, ps - d * 1.15, hw, ps - d * 1.15, '#f8f2e4', 1.2);
   }
   ctx.restore();
   for (const b of [-30, -15, 0, 15, 30]) {
     const a = -Math.PI * 0.5 + (b * Math.PI) / 180;
-    tickLine(ctx, cx + Math.cos(a) * (r - 9), cy + Math.sin(a) * (r - 9), cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4), '#efe8d8', 1.4);
+    tickLine(ctx, cx + Math.cos(a) * (r - 9), cy + Math.sin(a) * (r - 9), cx + Math.cos(a) * (r - 3.5), cy + Math.sin(a) * (r - 3.5), '#efe8d8', 1.3);
   }
-  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.moveTo(cx - 22, cy); ctx.lineTo(cx - 7, cy); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx + 7, cy); ctx.lineTo(cx + 22, cy); ctx.stroke();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx - 6, cy); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx + 6, cy); ctx.lineTo(cx + 20, cy); ctx.stroke();
   drawGlassAndDrum(ctx, cx, cy, r, '', null);
 }
 
 function drawALT(ctx, cx, cy, r, ac, night) {
   drawBezel(ctx, cx, cy, r, night);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 10px ${MONO}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 9.5px ${MONO}`;
   for (let i = 0; i < 50; i++) {
     const a = -Math.PI * 0.5 + (i / 50) * Math.PI * 2, maj = i % 5 === 0, ca = Math.cos(a), sa = Math.sin(a);
-    tickLine(ctx, cx + ca * (r - (maj ? 11 : 7)), cy + sa * (r - (maj ? 11 : 7)), cx + ca * (r - 3), cy + sa * (r - 3), '#efe8d8', maj ? 1.6 : 0.9);
-    if (maj) { ctx.fillStyle = '#efe8d8'; ctx.fillText(String(i / 5), cx + ca * (r - 19), cy + sa * (r - 19)); }
+    tickLine(ctx, cx + ca * (r - (maj ? 10 : 6)), cy + sa * (r - (maj ? 10 : 6)), cx + ca * (r - 3), cy + sa * (r - 3), '#efe8d8', maj ? 1.5 : 0.9);
+    if (maj) { ctx.fillStyle = '#efe8d8'; ctx.fillText(String(i / 5), cx + ca * (r - 17), cy + sa * (r - 17)); }
   }
-  drawGlassAndDrum(ctx, cx, cy, r, 'ALT FT', String(Math.round(ac.altitudeFt)), '#ffcf70', 40);
-  drawNeedle(ctx, cx, cy, -Math.PI * 0.5 + ((ac.altitudeFt % 10000) / 10000) * Math.PI * 2, r * 0.56, 7, '#e8a838', 3.4);
-  drawNeedle(ctx, cx, cy, -Math.PI * 0.5 + ((ac.altitudeFt % 1000) / 1000) * Math.PI * 2, r - 9, 10);
+  drawGlassAndDrum(ctx, cx, cy, r, 'ALT FT', String(Math.round(ac.altitudeFt)), '#ffcf70', 36);
+  drawNeedle(ctx, cx, cy, -Math.PI * 0.5 + ((ac.altitudeFt % 10000) / 10000) * Math.PI * 2, r * 0.56, 7, '#e8a838', 3.2);
+  drawNeedle(ctx, cx, cy, -Math.PI * 0.5 + ((ac.altitudeFt % 1000) / 1000) * Math.PI * 2, r - 9, 9);
 }
 
 function drawHDG(ctx, cx, cy, r, ac, wpBrg, night) {
   drawBezel(ctx, cx, cy, r, night);
   ctx.save(); ctx.translate(cx, cy); ctx.rotate((-ac.headingDeg * Math.PI) / 180);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 9px ${MONO}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 8.5px ${MONO}`;
   for (let deg = 0; deg < 360; deg += 15) {
     const a = -Math.PI * 0.5 + (deg * Math.PI) / 180, maj = deg % 30 === 0, ca = Math.cos(a), sa = Math.sin(a);
-    tickLine(ctx, ca * (r - (maj ? 10 : 6)), sa * (r - (maj ? 10 : 6)), ca * (r - 3), sa * (r - 3), '#efe8d8', maj ? 1.5 : 0.9);
+    tickLine(ctx, ca * (r - (maj ? 9 : 5)), sa * (r - (maj ? 9 : 5)), ca * (r - 3), sa * (r - 3), '#efe8d8', maj ? 1.4 : 0.9);
     if (maj) {
       const lbl = deg === 0 ? 'N' : deg === 90 ? 'E' : deg === 180 ? 'S' : deg === 270 ? 'W' : String(deg / 10);
-      ctx.fillStyle = deg % 90 === 0 ? '#ffd166' : '#efe8d8'; ctx.fillText(lbl, ca * (r - 19), sa * (r - 19));
+      ctx.fillStyle = deg % 90 === 0 ? '#ffd166' : '#efe8d8'; ctx.fillText(lbl, ca * (r - 17), sa * (r - 17));
     }
   }
   if (wpBrg !== null) {
     const ba = -Math.PI * 0.5 + (wpBrg * Math.PI) / 180;
-    ctx.fillStyle = '#ff8a2b'; ctx.beginPath(); ctx.arc(Math.cos(ba) * (r - 6), Math.sin(ba) * (r - 6), 4.2, 0, Math.PI * 2); ctx.fill();
+    fillCirc(ctx, Math.cos(ba) * (r - 5.5), Math.sin(ba) * (r - 5.5), 4, '#ff8a2b');
   }
   ctx.restore();
   ctx.fillStyle = '#ff9f43'; ctx.beginPath(); ctx.moveTo(cx, cy - r + 4); ctx.lineTo(cx - 4, cy - r - 2); ctx.lineTo(cx + 4, cy - r - 2); ctx.closePath(); ctx.fill();
-  tickLine(ctx, cx, cy - 11, cx, cy + 11, '#f6f1e4', 2);
-  tickLine(ctx, cx - 12, cy - 2, cx + 12, cy - 2, '#f6f1e4', 2);
-  tickLine(ctx, cx - 5, cy + 8, cx + 5, cy + 8, '#f6f1e4', 2);
+  tickLine(ctx, cx, cy - 10, cx, cy + 10, '#f6f1e4', 2);
+  tickLine(ctx, cx - 11, cy - 2, cx + 11, cy - 2, '#f6f1e4', 2);
+  tickLine(ctx, cx - 4.5, cy + 7.5, cx + 4.5, cy + 7.5, '#f6f1e4', 2);
   drawGlassAndDrum(ctx, cx, cy, r, '', null);
 }
 
-function drawVSIAndLamps(ctx, cx, cy, r, ac, night) {
+function drawVSI(ctx, cx, cy, r, ac, night) {
   drawBezel(ctx, cx, cy, r, night);
   const fpm = clamp(ac.vsiFpm, -2000, 2000), fToA = (v) => Math.PI + (v / 2000) * Math.PI * 0.82;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 9px ${MONO}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 8.5px ${MONO}`;
   for (const v of [-2000, -1000, 0, 1000, 2000]) {
     const a = fToA(v), ca = Math.cos(a), sa = Math.sin(a);
-    tickLine(ctx, cx + ca * (r - 11), cy + sa * (r - 11), cx + ca * (r - 3), cy + sa * (r - 3), v < -1000 ? '#ff7666' : '#efe8d8', 1.6);
-    if (v !== 1000) { ctx.fillStyle = '#efe8d8'; ctx.fillText(String(Math.abs(v / 1000)), cx + ca * (r - 19), cy + sa * (r - 19)); }
+    tickLine(ctx, cx + ca * (r - 10), cy + sa * (r - 10), cx + ca * (r - 3), cy + sa * (r - 3), v < -1000 ? '#ff7666' : '#efe8d8', 1.5);
+    if (v !== 1000) { ctx.fillStyle = '#efe8d8'; ctx.fillText(String(Math.abs(v / 1000)), cx + ca * (r - 17), cy + sa * (r - 17)); }
   }
-  drawGlassAndDrum(ctx, cx + 14, cy + 2, r, 'VSI', String(Math.round(ac.vsiFpm)), fpm < -480 ? '#ff8a7a' : '#ffcf70', 34);
-  drawNeedle(ctx, cx, cy, fToA(fpm), r - 10, 9);
-
-  const lx = cx + r + 16, hiSink = ac.vsiFpm < -480;
-  const lamps = [
-    [`FLAPS ${ac.flaps}°`, ac.flaps > 0, '#2e6f56', '#9ef5c7', '#54d998'],
-    ['STALL', ac.stallWarning, '#8a2320', '#ffd6d4', '#ff645c'],
-    ['BRAKE', ac.airbrake, '#7a4d16', '#ffe0a6', '#ffb84d'],
-    [hiSink ? 'HI SINK' : 'TRIM OK', true, hiSink ? '#782622' : '#243429', hiSink ? '#ffd0c7' : '#8dc99d', hiSink ? '#ff7066' : '#4a6e54'],
-  ];
-  for (let i = 0; i < lamps.length; i++) {
-    const [lbl, on, bg, fg, bd] = lamps[i], ly = 22 + i * 24;
-    ctx.lineWidth = 1.2;
-    rRect(ctx, lx, ly, 76, 19, 3, on ? bg : '#151916', on ? bd : '#313832');
-    ctx.fillStyle = on ? fg : '#5b635c'; ctx.font = `700 10px ${MONO}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, lx + 38, ly + 10);
-  }
+  drawGlassAndDrum(ctx, cx + 13, cy + 2, r, 'VSI', String(Math.round(ac.vsiFpm)), fpm < -480 ? '#ff8a7a' : '#ffcf70', 33);
+  drawNeedle(ctx, cx, cy, fToA(fpm), r - 9, 8);
 }
 
 const zCol = (v) => (v >= 0.78 ? '#48c77e' : v >= 0.45 ? '#f2ad3d' : '#ff4f42');
 
-function drawEngineFuelSchematic(ctx, x0, session) {
-  const { aircraft, damage } = session, y0 = 12, px = x0 + 14;
-  ctx.lineWidth = 1.5;
-  rRect(ctx, x0, y0, 310, 114, 6, '#151916', '#3b423c');
+function drawAnnunciatorBar(ctx, session) {
+  const { aircraft, squall, damage } = session, rDmg = (damage?.zones?.rightFloat ?? 1) < 0.7;
+  const hullDmg = (damage?.hullPct ?? 100) < 85;
+  const lamps = [
+    ['GRND EFF', Boolean(aircraft.inGroundEffect), '#165a3c', '#2ee68a', '#c4ffe3'],
+    [`FLAPS ${aircraft.flaps}°`, aircraft.flaps > 0, '#155252', '#48d8c8', '#c8fff8'],
+    ['SQUALL', Boolean(squall.active && squall.distanceM < 650), '#593811', '#ffb838', '#ffe4a8'],
+    ['BINGO FUEL', aircraft.fuelPct <= 30, '#662018', '#ff5a47', '#ffd8d2'],
+    ['HI SINK', aircraft.vsiFpm < -480, '#661919', '#ff4238', '#ffd6d6'],
+    [rDmg ? 'R FLOAT' : 'HULL DMG', rDmg || hullDmg, '#661919', '#ff4238', '#ffd6d6'],
+  ];
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 10px ${MONO}`;
+  for (let i = 0; i < 6; i++) {
+    const [lbl, on, bg, bd, fg] = lamps[i], x = 18 + i * 210, y = 5;
+    ctx.lineWidth = 1.4;
+    rRect(ctx, x, y, 198, 18, 3, on ? bg : '#121613', on ? bd : '#2d342e');
+    ctx.fillStyle = on ? fg : '#4b544d';
+    ctx.fillText(lbl, x + 99, y + 9.5);
+  }
+}
 
-  ctx.font = `700 9px ${MONO}`; ctx.textAlign = 'left';
-  ctx.fillStyle = '#9aa89c'; ctx.fillText(`THR ${Math.round(aircraft.throttle * 100)}%`, px, y0 + 18);
-  ctx.fillStyle = '#252c27'; ctx.fillRect(px, y0 + 24, 132, 8);
-  ctx.fillStyle = '#63b8e8'; ctx.fillRect(px, y0 + 24, 132 * clamp(aircraft.manifold, 0, 1), 8);
+function drawTacticalBay(ctx, session, wpBrg) {
+  const target = getActiveTarget(session);
+  const distM = Math.round(activeTargetDistanceM(session));
+  const isDivert = session.tacticalMode === 'divert';
+  const curWp = session.world.waypoints[session.activeLegIndex];
+  const pressWord = curWp?.type === 'rescue' ? 'HOIST' : curWp?.type === 'arch' ? 'ARCH' : 'RING';
+
+  ctx.lineWidth = 1.4;
+  rRect(ctx, 626, 29, 312, 100, 6, '#151a17', '#3b423c');
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const legStr = target ? `${target.index + 1}/${session.world.waypoints.length} ${target.label}` : 'HARBOR';
+  ctx.fillStyle = '#f4ecda'; ctx.font = `800 11.5px ${MONO}`;
+  ctx.fillText(`${legStr} · ${distM}M · ${wpBrg !== null ? String(Math.round(wpBrg)).padStart(3, '0') : '---'}°`, 638, 48);
+
+  const sqPart = session.squall.active
+    ? (session.squall.etaSec > 0 ? `SQUALL T-${session.squall.etaSec}S` : 'SQUALL CORE')
+    : session.rule.name.toUpperCase();
+  const effPart = session.aircraft.inGroundEffect ? 'GE +39% RNG' : session.aircraft.fuelPct <= 30 ? 'BINGO FUEL' : 'CRUISE';
+  ctx.fillStyle = session.squall.active && session.squall.distanceM < 260 ? '#ff9d6e' : '#8ecbe0';
+  ctx.font = `700 10px ${MONO}`;
+  ctx.fillText(`${sqPart} · ${effPart}`, 638, 66);
+
+  // Two docked tactical call pills: [1] PRESS vs [2] DIVERT HARBOR
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1.5;
+  rRect(ctx, 636, 77, 142, 42, 4, !isDivert ? '#3d3014' : '#1b201c', !isDivert ? '#ffd166' : '#3a423b');
+  ctx.fillStyle = !isDivert ? '#fff1c2' : '#7d8a7f'; ctx.font = `800 10px ${MONO}`;
+  ctx.fillText(`[1] PRESS ${pressWord}`, 707, 92);
+  ctx.fillStyle = !isDivert ? '#ffd166' : '#59635b'; ctx.font = `700 9px ${MONO}`;
+  ctx.fillText('+600 PTS · ROUTE', 707, 108);
+
+  rRect(ctx, 786, 77, 142, 42, 4, isDivert ? '#16454d' : '#1b201c', isDivert ? '#48d8c8' : '#3a423b');
+  ctx.fillStyle = isDivert ? '#d6fffb' : '#7d8a7f'; ctx.font = `800 10px ${MONO}`;
+  ctx.fillText('[2] DIVERT HARBOR', 857, 92);
+  ctx.fillStyle = isDivert ? '#7ff0e4' : '#59635b'; ctx.font = `700 9px ${MONO}`;
+  ctx.fillText('SAFE SLIPWAY', 857, 108);
+}
+
+function drawEngineFuelSchematic(ctx, x0, session) {
+  const { aircraft, damage } = session, y0 = 29, px = x0 + 14;
+  ctx.lineWidth = 1.5;
+  rRect(ctx, x0, y0, 312, 100, 6, '#151916', '#3b423c');
+
+  ctx.font = `700 9px ${MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#9aa89c'; ctx.fillText(`THR ${Math.round(aircraft.throttle * 100)}%`, px, y0 + 17);
+  ctx.fillStyle = '#252c27'; ctx.fillRect(px, y0 + 22, 132, 8);
+  ctx.fillStyle = '#63b8e8'; ctx.fillRect(px, y0 + 22, 132 * clamp(aircraft.manifold, 0, 1), 8);
 
   const fp = clamp(aircraft.fuelPct, 0, 100), bingo = fp <= 30;
   ctx.fillStyle = bingo ? '#ffd166' : '#9aa89c';
-  ctx.fillText(bingo ? `BINGO ${Math.round(fp)}%` : `FUEL ${Math.round(fp)}%`, px, y0 + 48);
-  ctx.fillStyle = '#252c27'; ctx.fillRect(px, y0 + 54, 132, 11);
+  ctx.fillText(bingo ? `BINGO ${Math.round(fp)}%` : `FUEL ${Math.round(fp)}%`, px, y0 + 44);
+  ctx.fillStyle = '#252c27'; ctx.fillRect(px, y0 + 49, 132, 10);
   ctx.fillStyle = fp < 16 ? '#ff5247' : bingo ? '#f5a623' : '#57cf87';
-  ctx.fillRect(px, y0 + 54, (132 * fp) / 100, 11);
+  ctx.fillRect(px, y0 + 49, (132 * fp) / 100, 10);
 
   const ge = Boolean(aircraft.inGroundEffect);
-  ctx.lineWidth = 1.6;
-  rRect(ctx, px, y0 + 75, 132, 26, 4, ge ? '#16583c' : '#1b201c', ge ? '#63f5aa' : '#353d37');
-  ctx.fillStyle = ge ? '#b8ffe0' : '#59635b'; ctx.font = `800 10px ${MONO}`; ctx.textAlign = 'center';
-  ctx.fillText(ge ? 'GRND EFF -28% FUEL' : 'ALT > 120 FT', px + 66, y0 + 91);
+  ctx.lineWidth = 1.4;
+  rRect(ctx, px, y0 + 67, 132, 23, 4, ge ? '#16583c' : '#1b201c', ge ? '#63f5aa' : '#353d37');
+  ctx.fillStyle = ge ? '#b8ffe0' : '#59635b'; ctx.font = `800 9.5px ${MONO}`; ctx.textAlign = 'center';
+  ctx.fillText(ge ? 'GRND EFF -28% BURN' : 'ALT > 120 FT', px + 66, y0 + 82);
 
-  const sx = x0 + 230, sy = y0 + 58, z = damage?.zones || {};
-  ctx.fillStyle = '#b4c0b6'; ctx.font = `700 9px ${MONO}`; ctx.fillText(`HULL ${Math.round(damage?.hullPct ?? 100)}%`, sx, y0 + 16);
+  const sx = x0 + 230, sy = y0 + 54, z = damage?.zones || {};
+  ctx.fillStyle = '#b4c0b6'; ctx.font = `700 9px ${MONO}`; ctx.fillText(`HULL ${Math.round(damage?.hullPct ?? 100)}%`, sx, y0 + 15);
   for (const [rx, ry, rw, rh, k] of [
-    [-54, -9, 48, 12, 'leftWing'], [6, -9, 48, 12, 'rightWing'],
-    [-23, -15, 7, 11, 'leftEng'], [16, -15, 7, 11, 'rightEng'],
-    [-40, -6, 7, 18, 'leftFloat'], [33, -6, 7, 18, 'rightFloat'],
+    [-52, -8, 46, 11, 'leftWing'], [6, -8, 46, 11, 'rightWing'],
+    [-22, -14, 7, 10, 'leftEng'], [15, -14, 7, 10, 'rightEng'],
+    [-38, -5, 7, 16, 'leftFloat'], [31, -5, 7, 16, 'rightFloat'],
   ]) {
     ctx.fillStyle = zCol(z[k] ?? 1); ctx.fillRect(sx + rx, sy + ry, rw, rh);
   }
-  ctx.fillStyle = '#738277'; ctx.fillRect(sx - 18, sy + 28, 36, 7);
+  ctx.fillStyle = '#738277'; ctx.fillRect(sx - 16, sy + 24, 32, 6);
   ctx.fillStyle = zCol(z.hull ?? 1);
-  ctx.beginPath(); ctx.moveTo(sx, sy - 33); ctx.lineTo(sx + 8, sy - 16); ctx.lineTo(sx + 6, sy + 33); ctx.lineTo(sx - 6, sy + 33); ctx.lineTo(sx - 8, sy - 16); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(sx, sy - 29); ctx.lineTo(sx + 7, sy - 14); ctx.lineTo(sx + 5, sy + 28); ctx.lineTo(sx - 5, sy + 28); ctx.lineTo(sx - 7, sy - 14); ctx.closePath(); ctx.fill();
 }
 
 export function renderInstrumentPanel(canvas, session) {
@@ -201,47 +245,23 @@ export function renderInstrumentPanel(canvas, session) {
   const w = canvas.width, h = canvas.height, night = session.rule?.nightFactor ?? 0;
 
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#2c322d'); bg.addColorStop(0.12, '#232824'); bg.addColorStop(1, '#171b18');
+  bg.addColorStop(0, '#2c322d'); bg.addColorStop(0.14, '#232824'); bg.addColorStop(1, '#171b18');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = '#474f48'; ctx.fillRect(0, 0, w, 2);
   ctx.fillStyle = 'rgba(232,168,56,0.38)'; ctx.fillRect(0, 2, w, 1);
-  ctx.fillStyle = 'rgba(255,255,255,0.018)';
-  for (let y = 8; y < h; y += 6) ctx.fillRect(0, y, w, 1);
 
-  const wp = session.world.waypoints[session.activeLegIndex];
+  drawAnnunciatorBar(ctx, session);
+
+  const wp = getActiveTarget(session);
   const wpBrg = wp ? ((Math.atan2(wp.x - session.aircraft.x, wp.z - session.aircraft.z) * 180) / Math.PI + 360) % 360 : null;
 
-  drawASI(ctx, 84, 69, 53, session.aircraft, session.airframe, night);
-  drawAI(ctx, 214, 69, 53, session.aircraft, night);
-  drawALT(ctx, 344, 69, 53, session.aircraft, night);
-  drawHDG(ctx, 474, 69, 53, session.aircraft, wpBrg, night);
-  drawVSIAndLamps(ctx, 604, 69, 53, session.aircraft, night);
-  drawEngineFuelSchematic(ctx, 948, session);
-
-  const leg = wp ? `${wp.index + 1}/${session.world.waypoints.length} · ${wp.label}` : 'HARBOR';
-  const distM = Math.round(activeTargetDistanceM(session));
-  ctx.lineWidth = 1.4;
-  rRect(ctx, 760, 14, 174, 110, 6, '#151a17', '#3b423c');
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#8fa394'; ctx.font = `700 9px ${MONO}`; ctx.fillText('ACTIVE LEG', 772, 31);
-  ctx.fillStyle = '#f4ecda'; ctx.font = `800 12px ${MONO}`; ctx.fillText(leg, 772, 47);
-  ctx.fillStyle = '#ffb84d'; ctx.font = `700 11px ${MONO}`;
-  ctx.fillText(`DIST ${distM} M · BRG ${wpBrg !== null ? String(Math.round(wpBrg)).padStart(3, '0') : '---'}°`, 772, 65);
-
-  const sqClose = session.squall.active && (session.squall.etaSec <= 15 || session.squall.distanceM < 250);
-  if (sqClose) {
-    ctx.lineWidth = 1.1;
-    rRect(ctx, 770, 74, 154, 19, 3, '#472512', '#ff9f43');
-    ctx.fillStyle = '#ffe0a6'; ctx.font = `800 9.5px ${MONO}`; ctx.fillText('CLIMB -> CLEAR SQUALL', 777, 87);
-  } else {
-    const sqTxt = session.squall.active
-      ? `SQUALL ${session.squall.etaSec > 0 ? `T-${session.squall.etaSec}S` : 'CORE'} (${Math.round(session.squall.distanceM)}M)`
-      : `${session.rule.name.toUpperCase()} (${session.rule.badge})`;
-    ctx.fillStyle = '#96c9dc'; ctx.font = `700 10px ${MONO}`; ctx.fillText(sqTxt, 772, 87);
-  }
-  ctx.fillStyle = '#9aa89c'; ctx.font = `700 9px ${MONO}`;
-  ctx.fillText(`${session.airframe.name.toUpperCase()} · ${session.biome.name.toUpperCase()}`, 772, 110);
+  drawASI(ctx, 76, 81, 49, session.aircraft, session.airframe, night);
+  drawAI(ctx, 196, 81, 49, session.aircraft, night);
+  drawALT(ctx, 316, 81, 49, session.aircraft, night);
+  drawHDG(ctx, 436, 81, 49, session.aircraft, wpBrg, night);
+  drawVSI(ctx, 556, 81, 49, session.aircraft, night);
+  drawTacticalBay(ctx, session, wpBrg);
+  drawEngineFuelSchematic(ctx, 950, session);
 }
 
 export function renderCompassTape(canvas, headingDeg, targetBearingDeg) {

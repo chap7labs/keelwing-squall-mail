@@ -127,69 +127,33 @@ export function queueSquallWall(queue, vp, session) {
   const flash = squall.lightningFlash ?? 0;
 
   for (let i = 0; i < 11; i++) {
-    const u0 = (i / 11 - 0.22) * 1800;
-    const u1 = ((i + 1) / 11 - 0.22) * 1800;
-    const x0 = bx + tx * u0, z0 = bz + tz * u0;
-    const x1 = bx + tx * u1, z1 = bz + tz * u1;
-    // Dark choppy storm-shadowed water band directly underneath squall edge
-    const wakePoly = projectPoly(vp, [
-      [x0, 0.12, z0], [x1, 0.12, z1],
-      [x1 - squall.nx * 140, 0.12, z1 - squall.nz * 140],
-      [x0 - squall.nx * 140, 0.12, z0 - squall.nz * 140],
-    ], 4);
+    const u0 = (i / 11 - 0.22) * 1800, u1 = ((i + 1) / 11 - 0.22) * 1800;
+    const x0 = bx + tx * u0, z0 = bz + tz * u0, x1 = bx + tx * u1, z1 = bz + tz * u1;
+    const wakePoly = projectPoly(vp, [[x0, 0.12, z0], [x1, 0.12, z1], [x1 - squall.nx * 140, 0.12, z1 - squall.nz * 140], [x0 - squall.nx * 140, 0.12, z0 - squall.nz * 140]], 4);
     if (wakePoly) queue.addPoly(wakePoly.pts, wakePoly.depth + 6, 'rgba(18,34,50,0.68)', 'rgba(218,236,248,0.22)', 1);
 
-    const poly = projectPoly(vp, [
-      [x0, 0, z0], [x1, 0, z1],
-      [x1 - squall.nx * 105, 460, z1 - squall.nz * 105],
-      [x0 - squall.nx * 105, 460, z0 - squall.nz * 105],
-    ], 4);
+    const poly = projectPoly(vp, [[x0, 0, z0], [x1, 0, z1], [x1 - squall.nx * 105, 460, z1 - squall.nz * 105], [x0 - squall.nx * 105, 460, z0 - squall.nz * 105]], 4);
     if (!poly) continue;
     queue.addCustom(poly.depth, (ctx) => {
       const p = poly.pts;
       let minY = 1e9, maxY = -1e9, minX = 1e9, maxX = -1e9;
-      for (const pt of p) {
-        if (pt[0] < minX) minX = pt[0]; if (pt[0] > maxX) maxX = pt[0];
-        if (pt[1] < minY) minY = pt[1]; if (pt[1] > maxY) maxY = pt[1];
-      }
-      const a = i === 0 ? 0.36 : i === 1 ? 0.68 : 0.92;
-      const g = ctx.createLinearGradient(0, minY, 0, maxY);
-      g.addColorStop(0, rgbCss(24, 38, 58, a));
-      g.addColorStop(0.38, rgbCss(38, 58, 84, a * 0.92));
-      g.addColorStop(0.84, rgbCss(58, 84, 112, a * 0.62));
-      g.addColorStop(1, rgbCss(148, 178, 200, a * 0.24));
-      ctx.save();
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.moveTo(p[0][0] - 2, p[0][1]);
+      for (const pt of p) { if (pt[0] < minX) minX = pt[0]; if (pt[0] > maxX) maxX = pt[0]; if (pt[1] < minY) minY = pt[1]; if (pt[1] > maxY) maxY = pt[1]; }
+      const a = i === 0 ? 0.36 : i === 1 ? 0.68 : 0.92, g = ctx.createLinearGradient(0, minY, 0, maxY);
+      g.addColorStop(0, rgbCss(24, 38, 58, a)); g.addColorStop(0.38, rgbCss(38, 58, 84, a * 0.92));
+      g.addColorStop(0.84, rgbCss(58, 84, 112, a * 0.62)); g.addColorStop(1, rgbCss(148, 178, 200, a * 0.24));
+      ctx.save(); ctx.beginPath(); ctx.moveTo(p[0][0] - 2, p[0][1]);
       for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0] + (k < 3 ? 2 : 0), p[k][1]);
-      ctx.closePath();
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.strokeStyle = `rgba(208,228,244,${(0.28 * a).toFixed(2)})`;
-      ctx.lineWidth = 1.4;
-      const step = Math.max(10, (maxX - minX) / 7);
-      const drift = ((squall.clock || 0) * 150) % step;
+      ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.clip();
+      ctx.strokeStyle = `rgba(208,228,244,${(0.28 * a).toFixed(2)})`; ctx.lineWidth = 1.4;
+      const step = Math.max(10, (maxX - minX) / 7), drift = ((squall.clock || 0) * 150) % step;
       ctx.beginPath();
-      for (let rx = minX - 20 + drift; rx < maxX + 80; rx += step) {
-        ctx.moveTo(rx, minY + (maxY - minY) * 0.22);
-        ctx.lineTo(rx - 68, maxY);
-      }
+      for (let rx = minX - 20 + drift; rx < maxX + 80; rx += step) { ctx.moveTo(rx, minY + (maxY - minY) * 0.22); ctx.lineTo(rx - 68, maxY); }
       ctx.stroke();
       if (i === 3 || i === 5) {
         const lx = (minX + maxX) * 0.52, ly0 = minY + (maxY - minY) * 0.28, ly1 = minY + (maxY - minY) * 0.86;
-        ctx.strokeStyle = 'rgba(255,235,172,0.9)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly0);
-        ctx.lineTo(lx - 11, ly0 + (ly1 - ly0) * 0.34);
-        ctx.lineTo(lx + 7, ly0 + (ly1 - ly0) * 0.56);
-        ctx.lineTo(lx - 13, ly1);
-        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,235,172,0.9)'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(lx, ly0); ctx.lineTo(lx - 11, ly0 + (ly1 - ly0) * 0.34); ctx.lineTo(lx + 7, ly0 + (ly1 - ly0) * 0.56); ctx.lineTo(lx - 13, ly1); ctx.stroke();
       }
-      ctx.restore();
       ctx.restore();
     });
   }

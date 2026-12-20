@@ -8,6 +8,7 @@ export function createPilotInput(targetWindow = globalThis.window, canvas = null
     toggleChart: false,
     resetSortie: false,
     toggleMute: false,
+    tacticalCall: 0,
   };
   let mouseYokeActive = false;
   let mouseNormX = 0;
@@ -19,6 +20,8 @@ export function createPilotInput(targetWindow = globalThis.window, canvas = null
       if (code === 'KeyC') edges.toggleCam = true;
       else if (code === 'KeyF' || code === 'KeyB') edges.cycleFlaps = true;
       else if (code === 'KeyV') edges.toggleAirbrake = true;
+      else if (code === 'Digit1') edges.tacticalCall = 1;
+      else if (code === 'Digit2') edges.tacticalCall = 2;
       else if (code === 'Tab') {
         edges.toggleChart = true;
         if (typeof e.preventDefault === 'function') e.preventDefault();
@@ -86,6 +89,7 @@ export function createPilotInput(targetWindow = globalThis.window, canvas = null
       toggleChart: edges.toggleChart,
       resetSortie: edges.resetSortie,
       toggleMute: edges.toggleMute,
+      tacticalCall: edges.tacticalCall,
     };
 
     edges.toggleCam = false;
@@ -95,6 +99,7 @@ export function createPilotInput(targetWindow = globalThis.window, canvas = null
     edges.toggleChart = false;
     edges.resetSortie = false;
     edges.toggleMute = false;
+    edges.tacticalCall = 0;
     return out;
   }
 
