@@ -186,12 +186,12 @@ export function queueHarborRunway(queue, vp, session, fogRgb) {
   const deltaDeg = ((Math.atan2(Math.max(0.5, aircraft.y - 1.5), dThr) - 0.12) * 180) / Math.PI;
   const greenCount = deltaDeg > 2.4 ? 4 : deltaDeg > 0.9 ? 3 : deltaDeg > -0.9 ? 2 : deltaDeg > -2.4 ? 1 : 0;
   for (let i = 0; i < 4; i++) {
-    const pt = projectPoint(vp, rw.papiX - rx * (i * 7.2), 1.6, rw.papiZ - rz * (i * 7.2), 2);
+    const pt = projectPoint(vp, rw.papiX - rx * (i * 4.8), 1.4, rw.papiZ - rz * (i * 4.8), 2);
     if (!pt) continue;
-    const ok = i < greenCount, rad = clamp(2.8 * pt.s, 4.4, 9.5);
+    const ok = i < greenCount, rad = clamp(1.35 * pt.s, 2.8, 5.2);
     queue.addCustom(pt.z - 2, (ctx) => {
-      fillCircle(ctx, pt.x, pt.y, rad * 1.48, '#141b21');
-      fillCircle(ctx, pt.x, pt.y, rad * 2.2, ok ? 'rgba(99,245,155,0.44)' : 'rgba(255,184,56,0.46)');
+      fillCircle(ctx, pt.x, pt.y, rad * 1.45, '#141b21');
+      fillCircle(ctx, pt.x, pt.y, rad * 1.8, ok ? 'rgba(99,245,155,0.4)' : 'rgba(255,184,56,0.42)');
       fillCircle(ctx, pt.x, pt.y, rad, ok ? '#63f59b' : '#ffb838');
     });
   }

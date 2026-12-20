@@ -188,7 +188,7 @@ export function buildShotState(shotNumber) {
   const shot = Number(shotNumber);
   if (shot === 1) {
     const session = createSessionState(13, 'keelwing-mk1'), wp0 = session.world.waypoints[0], hdg = wp0.heading;
-    const ac = poseAc(session, wp0.x - Math.sin(hdg) * 265, wp0.z - Math.cos(hdg) * 265, 112, hdg, 0.015, 0.22, 98, 20, 68);
+    const ac = poseAc(session, wp0.x - Math.sin(hdg) * 265, wp0.z - Math.cos(hdg) * 265, 112, hdg, 0.015, 0.32, 98, 20, 68);
     Object.assign(ac, { throttle: 0.74, manifold: 0.74, groundEffectFactor: 0.25 });
     Object.assign(session.squall, { nx: -Math.sin(hdg + 0.25), nz: -Math.cos(hdg + 0.25), planeX: ac.x + Math.sin(hdg + 0.42) * 860, planeZ: ac.z + Math.cos(hdg + 0.42) * 860, distanceM: 460, etaSec: 42, intensity: 0.42, rainDensity: 0.24 });
     const ch = hdg - 0.19;

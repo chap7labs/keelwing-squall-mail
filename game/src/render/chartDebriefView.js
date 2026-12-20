@@ -29,7 +29,7 @@ function drawAirframeSilhouette(cv, af) {
 
 function buildAltitudeSvg(session) {
   const hist = session.profileHistory?.length ? session.profileHistory : [{ t: 0, altFt: Math.round(session.aircraft.altitudeFt), squallFt: null, fuelPct: 100 }];
-  const W = 432, H = 148, pL = 34, pR = 12, pT = 14, pB = 22, pw = W - pL - pR, ph = H - pT - pB, maxT = Math.max(10, hist[hist.length - 1].t || 10);
+  const W = 460, H = 166, pL = 36, pR = 10, pT = 14, pB = 24, pw = W - pL - pR, ph = H - pT - pB, maxT = Math.max(10, hist[hist.length - 1].t || 10);
   const px = (t) => (pL + (t / maxT) * pw).toFixed(1);
   const py = (alt) => (pT + ph - (Math.min(440, Math.max(0, alt)) / 440) * ph).toFixed(1);
   const pyFuel = (fp) => (pT + ph - (Math.min(100, Math.max(0, fp ?? 60)) / 100) * ph).toFixed(1);
@@ -37,25 +37,25 @@ function buildAltitudeSvg(session) {
   let sqSvg = ''; const sqPts = hist.filter((s) => s.squallFt !== null);
   if (sqPts.length >= 2) {
     const bot = sqPts.map((s) => `${px(s.t)},${py(s.squallFt)}`).join(' '), top = sqPts.map((s) => `${px(s.t)},${pT}`).reverse().join(' ');
-    sqSvg = `<polygon points="${bot} ${top}" fill="rgba(34,58,86,0.32)"/><polyline points="${bot}" fill="none" stroke="#1e3c5c" stroke-width="2.8" stroke-dasharray="5 3"/>`;
+    sqSvg = `<polygon points="${bot} ${top}" fill="rgba(34,58,86,0.34)"/><polyline points="${bot}" fill="none" stroke="#1e3c5c" stroke-width="3.2" stroke-dasharray="5 3"/>`;
   }
 
   const dot = (f, idx) => {
     const s = hist[Math.min(hist.length - 1, Math.floor(f * (hist.length - 1)))], col = session.world.waypoints[idx]?.cleared ? '#e08b22' : '#7b8c9e';
-    return `<circle cx="${px(s.t)}" cy="${py(s.altFt)}" r="5.2" fill="${col}" stroke="#1b3550" stroke-width="1.6"/>`;
+    return `<circle cx="${px(s.t)}" cy="${py(s.altFt)}" r="5.8" fill="${col}" stroke="#1b3550" stroke-width="1.8"/>`;
   };
   const dots = [0.28, 0.62, 0.96].map(dot).join('');
   return `<svg viewBox="0 0 ${W} ${H}" class="profile-svg" aria-label="Altitude vs Squall Wall Profile">` +
     `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#fbf6ea" stroke="#c7b99a"/>` +
     `<rect x="${pL}" y="${geY}" width="${pw}" height="${(pT + ph - Number(geY)).toFixed(1)}" fill="rgba(46,145,96,0.18)"/>` +
     `<line x1="${pL}" y1="${geY}" x2="${pL + pw}" y2="${geY}" stroke="#1f7a4d" stroke-width="1.5" stroke-dasharray="4 2"/>${sqSvg}` +
-    `<polyline points="${fuelPts}" fill="none" stroke="#d68b1f" stroke-width="2.4" stroke-dasharray="4 3"/>` +
-    `<polyline points="${altPts}" fill="none" stroke="#c63b2d" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>${dots}` +
-    `<text x="${pL + 6}" y="${(pT + ph - 5).toFixed(1)}" font-size="9" font-weight="800" fill="#175e3c">GROUND EFFECT &lt;120 FT</text>` +
-    (sqPts.length >= 2 ? `<text x="${pL + pw - 6}" y="${pT + 13}" text-anchor="end" font-size="9" font-weight="800" fill="#1b3550">SQUALL CEILING</text>` : '') +
-    `<text x="${pL + pw - 6}" y="${pT + 24}" text-anchor="end" font-size="8.5" font-weight="800" fill="#b8710b">--- FUEL %</text>` +
-    `<text x="${pL - 4}" y="${pT + 8}" text-anchor="end" font-size="9" fill="#41566b">400</text><text x="${pL - 4}" y="${(Number(geY) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#1e6b45">120</text>` +
-    `<text x="${pL - 4}" y="${pT + ph}" text-anchor="end" font-size="9" fill="#41566b">0 FT</text><text x="${pL}" y="${H - 6}" font-size="9" fill="#41566b">0S</text><text x="${pL + pw}" y="${H - 6}" text-anchor="end" font-size="9" fill="#41566b">${Math.round(maxT)}S</text></svg>`;
+    `<polyline points="${fuelPts}" fill="none" stroke="#d68b1f" stroke-width="2.8" stroke-dasharray="4 3"/>` +
+    `<polyline points="${altPts}" fill="none" stroke="#c63b2d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>${dots}` +
+    `<text x="${pL + 6}" y="${(pT + ph - 6).toFixed(1)}" font-size="10.5" font-weight="800" fill="#175e3c">GROUND EFFECT &lt;120 FT</text>` +
+    (sqPts.length >= 2 ? `<text x="${pL + pw - 6}" y="${pT + 14}" text-anchor="end" font-size="10.5" font-weight="800" fill="#1b3550">SQUALL CEILING</text>` : '') +
+    `<text x="${pL + pw - 6}" y="${pT + 27}" text-anchor="end" font-size="10" font-weight="800" fill="#b8710b">--- FUEL %</text>` +
+    `<text x="${pL - 4}" y="${pT + 9}" text-anchor="end" font-size="10.5" font-weight="700" fill="#41566b">400</text><text x="${pL - 4}" y="${(Number(geY) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="700" fill="#1e6b45">120</text>` +
+    `<text x="${pL - 4}" y="${pT + ph}" text-anchor="end" font-size="10.5" font-weight="700" fill="#41566b">0 FT</text><text x="${pL}" y="${H - 6}" font-size="10.5" font-weight="700" fill="#41566b">0S</text><text x="${pL + pw}" y="${H - 6}" text-anchor="end" font-size="10.5" font-weight="700" fill="#41566b">${Math.round(maxT)}S</text></svg>`;
 }
 
 export function renderChartOverlay(container, session, handlers) {

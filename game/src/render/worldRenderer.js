@@ -36,12 +36,12 @@ function drawBottomCoamingStrips(ctx, w, h, session) {
     ctx.fillStyle = '#fff3e6'; ctx.fillText(`▲  ${damage.damageBanner}  ▲`, w * 0.5, h - 13);
     return;
   }
-  const pill = (txt, x, bg, bd, fg) => {
-    ctx.font = `700 12px ${MONO}`; const tw = ctx.measureText(txt).width + 24;
-    drawDockedPill(ctx, x === null ? (w - tw) * 0.5 : w - tw - 16, h - 32, tw, 24, bg, bd, fg, txt);
+  const pill = (txt, x, bg, bd, fg, bold = 0) => {
+    ctx.font = `${bold ? 900 : 700} ${bold ? 13 : 12}px ${MONO}`; const tw = ctx.measureText(txt).width + 26;
+    drawDockedPill(ctx, x === null ? (w - tw) * 0.5 : w - tw - 16, h - (bold ? 34 : 32), tw, bold ? 26 : 24, bg, bd, fg, txt);
   };
   if (session.landingGrade || (camera.mode === 'cockpit' && aircraft.altitudeFt <= 18)) {
-    pill(`TOUCHDOWN ${Math.round(aircraft.vsiFpm)} FPM · ${session.landingGrade || 'GREASED'} +500 · ${aircraft.fuelPct <= 30 ? 'BINGO LANDING' : 'SAFE SLIPWAY'}`, null, 'rgba(16,66,46,0.92)', '#5ce89b', '#e8fff2');
+    pill(`TOUCHDOWN ${Math.round(aircraft.vsiFpm)} FPM · ${session.landingGrade || 'GREASED'} +500 · ${aircraft.fuelPct <= 30 ? 'BINGO LANDING' : 'SAFE SLIPWAY'}`, null, 'rgba(12,72,46,0.96)', '#6bffb0', '#ffffff', 1);
     return;
   }
   if (camera.mode === 'cockpit' && aircraft.flaps > 0 && aircraft.vsiFpm < -80) pill(`${Math.round(aircraft.vsiFpm)} FPM · FLAPS ${aircraft.flaps}° · FLARE READY`, 1, 'rgba(18,30,38,0.82)', 'rgba(232,168,56,0.82)', '#f8e6be');
@@ -66,7 +66,7 @@ function renderFuelRangeArc(ctx, vp, session) {
   ctx.setLineDash([]);
   const midPt = pts[Math.floor(pts.length * 0.5)];
   if (midPt) { ctx.strokeStyle = '#ffd45c'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(midPt.x, midPt.y - 10); ctx.lineTo(midPt.x, midPt.y + 6); ctx.stroke(); }
-  const tagPt = pts[Math.min(pts.length - 1, Math.floor(pts.length * (camera.mode === 'cockpit' ? 0.74 : 0.06)))];
+  const tagPt = pts[Math.min(pts.length - 1, Math.floor(pts.length * (camera.mode === 'cockpit' ? 0.88 : 0.06)))];
   if (tagPt && tagPt.x > 80 && tagPt.x < vp.w - 90 && tagPt.y < vp.h - 42) {
     const txt = aircraft.inGroundEffect ? 'FUEL ENDS HERE · GE +39%' : aircraft.fuelPct <= 30 ? 'BINGO RANGE' : 'FUEL ENDS HERE';
     ctx.font = `800 10px ${MONO}`; const tw = ctx.measureText(txt).width + 14;
@@ -78,33 +78,33 @@ function drawPinnedChaseOverlays(ctx, vp, session) {
   session.forkHitBoxes = [];
   if (session.camera.mode !== 'chase' || session.damage?.damageBanner) return;
   const { chain, bonuses } = evaluateSortieBonuses(session);
-  ctx.fillStyle = 'rgba(12,24,36,0.86)'; ctx.strokeStyle = 'rgba(232,168,56,0.5)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.roundRect(10, 10, 248, 76, 5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(11,22,34,0.88)'; ctx.strokeStyle = 'rgba(255,209,102,0.68)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.roundRect(10, 10, 202, 70, 5); ctx.fill(); ctx.stroke();
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `800 8.5px ${MONO}`;
-  let cx = 18;
+  let cx = 17;
   for (let i = 0; i < chain.length; i++) {
-    const s = chain[i], txt = `${s.state === 'done' ? '✓' : s.state === 'active' ? '▶' : '○'}${s.label}${i < chain.length - 1 ? ' · ' : ''}`;
-    ctx.fillStyle = s.state === 'done' ? '#63f5aa' : s.state === 'active' ? '#ffd166' : '#8ea2b3';
-    ctx.fillText(txt, cx, 23); cx += ctx.measureText(txt).width;
+    const s = chain[i], txt = `${s.state === 'done' ? '✓' : s.state === 'active' ? '▶' : '○'}${s.label}${i < chain.length - 1 ? '·' : ''}`;
+    ctx.fillStyle = s.state === 'done' ? '#6bffb0' : s.state === 'active' ? '#ffd166' : '#9ab0c2';
+    ctx.fillText(txt, cx, 22); cx += ctx.measureText(txt).width;
   }
-  ctx.font = `700 9.5px ${MONO}`;
-  for (let i = 0; i < bonuses.length; i++) { ctx.fillStyle = bonuses[i].met ? '#63f5aa' : '#e6ddc8'; ctx.fillText(`${bonuses[i].met ? '☑' : '□'} ${bonuses[i].label}`, 18, 40 + i * 14); }
+  ctx.font = `800 9.5px ${MONO}`;
+  for (let i = 0; i < bonuses.length; i++) { ctx.fillStyle = bonuses[i].met ? '#6bffb0' : '#f4ecda'; ctx.fillText(`${bonuses[i].met ? '☑' : '□'} ${bonuses[i].label}`, 17, 38 + i * 13.5); }
   if (session.squall?.active) drawDockedPill(ctx, 918, 12, 176, 24, 'rgba(26,20,24,0.86)', '#ffb838', '#ffe3a3', `SQUALL CLOSING ${clamp(Math.round((1 - (session.squall.distanceM ?? 500) / 1100) * 100), 5, 99)}%`);
   const wp = session.world.waypoints[session.activeLegIndex], rw = session.world.harborRunway, pressTarget = wp && wp.type !== 'landing' ? wp : session.world.waypoints[0];
   const ringPt = pressTarget ? projectPoint(vp, pressTarget.x, pressTarget.y, pressTarget.z, 2) : null, harbPt = rw ? projectPoint(vp, rw.thresholdX, 12, rw.thresholdZ, 2) : null, isDivert = session.tacticalMode === 'divert';
-  const c1x = clamp((ringPt?.x ?? vp.w * 0.56) - 84, 272, 680), c1y = clamp((ringPt?.y ?? 205) - 96, 52, 126);
-  const c2x = clamp((harbPt?.x ?? vp.w * 0.78) - 84, Math.max(c1x + 178, 720), vp.w - 180), c2y = clamp((harbPt?.y ?? 225) - 86, 56, 146);
+  const c1x = clamp((ringPt?.x ?? vp.w * 0.56) - 79, 272, 680), c1y = clamp((ringPt?.y ?? 205) - 96, 52, 126);
+  const c2x = clamp((harbPt?.x ?? vp.w * 0.78) - 79, Math.max(c1x + 170, 720), vp.w - 170), c2y = clamp((harbPt?.y ?? 225) - 86, 56, 146);
   for (const c of [
     { mode: 'press', x: c1x, y: c1y, pt: ringPt, bd: '#ffd166', on: !isDivert, l1: `[1] PRESS ${pressTarget?.type === 'rescue' ? 'HOIST' : 'RING'}`, l2: '+600 PTS · 14S EARLY' },
-    { mode: 'divert', x: c2x, y: c2y, pt: harbPt, bd: '#48e8d8', on: isDivert, l1: '[2] DIVERT STRIP', l2: 'SAFE · +2.4M FUEL' },
+    { mode: 'divert', x: c2x, y: c2y, pt: harbPt, bd: '#48e8d8', on: isDivert, l1: '[2] DIVERT STRIP', l2: 'SAFE · +24% FUEL' },
   ]) {
-    if (c.pt && c.pt.x > 0 && c.pt.x < vp.w) { ctx.strokeStyle = c.bd; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(c.x + 84, c.y + 40); ctx.lineTo(c.pt.x, c.pt.y); ctx.stroke(); }
+    if (c.pt && c.pt.x > 0 && c.pt.x < vp.w) { ctx.strokeStyle = c.bd; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(c.x + 79, c.y + 38); ctx.lineTo(c.pt.x, c.pt.y); ctx.stroke(); }
     ctx.fillStyle = c.on ? '#0e2030' : 'rgba(14,32,48,0.82)'; ctx.strokeStyle = c.on ? c.bd : '#4c6578'; ctx.lineWidth = c.on ? 2 : 1.2;
-    ctx.beginPath(); ctx.roundRect(c.x, c.y, 168, 40, 5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(c.x, c.y, 158, 38, 5); ctx.fill(); ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = c.on ? '#fff8e6' : '#c6d6e2'; ctx.font = `800 10.5px ${MONO}`; ctx.fillText(c.l1, c.x + 84, c.y + 13);
-    ctx.fillStyle = c.bd; ctx.font = `700 9.5px ${MONO}`; ctx.fillText(c.l2, c.x + 84, c.y + 29);
-    session.forkHitBoxes.push({ mode: c.mode, x: c.x, y: c.y, w: 168, h: 40 });
+    ctx.fillStyle = c.on ? '#fff8e6' : '#c6d6e2'; ctx.font = `800 10.5px ${MONO}`; ctx.fillText(c.l1, c.x + 79, c.y + 12);
+    ctx.fillStyle = c.bd; ctx.font = `700 9.5px ${MONO}`; ctx.fillText(c.l2, c.x + 79, c.y + 27);
+    session.forkHitBoxes.push({ mode: c.mode, x: c.x, y: c.y, w: 158, h: 38 });
   }
 }
 

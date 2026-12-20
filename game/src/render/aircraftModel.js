@@ -144,8 +144,8 @@ export function queueChaseAircraft(queue, vp, session) {
         ctx.beginPath(); ctx.moveTo(spPt.x, spPt.y); ctx.lineTo(spPt.x + Math.cos(a) * len, spPt.y + Math.sin(a) * len * 0.55); ctx.stroke();
       }
       for (let k = 0; k < 12; k++) {
-        const a = Math.PI * 0.12 + (k / 11) * Math.PI * 1.15, len = (11 + ((k * 7) % 13)) * sc;
-        ctx.strokeStyle = k % 2 === 0 ? '#ffe484' : '#ff7b29'; ctx.lineWidth = k % 2 === 0 ? 2.5 : 1.8;
+        const a = Math.PI * 0.12 + (k / 11) * Math.PI * 1.15, len = (12 + ((k * 7) % 14)) * sc;
+        ctx.strokeStyle = k % 2 === 0 ? '#fff5a8' : '#ff7b29'; ctx.lineWidth = k % 2 === 0 ? 2.8 : 2.1;
         ctx.beginPath(); ctx.moveTo(spPt.x, spPt.y); ctx.lineTo(spPt.x + Math.cos(a) * len, spPt.y + Math.sin(a) * len * 0.72); ctx.stroke();
       }
     });
@@ -178,14 +178,12 @@ export function renderCockpitInterior(ctx, vp, session) {
 
   if (ac.altitudeFt <= 18 || (session.damage?.splashTimer ?? 0) > 0.2) {
     for (const side of [-1, 1]) {
-      const sx = side < 0 ? 48 : w - 48;
-      for (let k = 0; k < 8; k++) {
-        const a = (side < 0 ? -0.45 : -2.69) + (k - 3.5) * 0.13;
-        const r = 82 + (k % 3) * 34;
-        ctx.strokeStyle = k % 2 === 0 ? 'rgba(244,252,255,0.72)' : 'rgba(210,240,250,0.52)';
-        ctx.lineWidth = 4.2 - (k % 3);
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(sx, h - 18); ctx.lineTo(sx + Math.cos(a) * r, h - 18 + Math.sin(a) * r * 0.75); ctx.stroke();
+      const sx = side < 0 ? 74 : w - 74;
+      for (let k = 0; k < 12; k++) {
+        const a = (side < 0 ? -0.62 : -2.52) + (k - 5.5) * 0.12, r = 98 + (k % 4) * 32;
+        ctx.strokeStyle = k % 2 === 0 ? 'rgba(255,255,255,0.88)' : 'rgba(202,242,255,0.68)';
+        ctx.lineWidth = 4.6 - (k % 3) * 0.9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sx, h - 14); ctx.lineTo(sx + Math.cos(a) * r, h - 14 + Math.sin(a) * r * 0.88); ctx.stroke();
       }
     }
   }
