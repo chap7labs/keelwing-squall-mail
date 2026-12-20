@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KEELWING — Seaplane Postal &amp; Coastal Rescue</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="viewportWrap">
+    <main id="stage" aria-label="KEELWING Flight Stage">
+      <header class="top-tape">
+        <div class="tape-left">
+          <span class="brand-mark">KEELWING</span>
+          <span id="sortieBadge" class="sortie-badge">SORTIE 14/36 · FJORD SOUND × SQUALL WALL</span>
+        </div>
+        <canvas id="compassTape" width="400" height="34" aria-label="Heading Compass Tape"></canvas>
+        <div class="tape-right">
+          <span id="hudSpeed" class="hud-val">SPD 98 KT</span>
+          <span id="hudAlt" class="hud-val">ALT 112 FT</span>
+          <span id="hudSquall" class="hud-val hud-warn">SQUALL 00:42</span>
+          <button type="button" id="btnChart" class="tape-btn" title="Toggle Nautical Chart [P]">[P] CHART</button>
+          <button type="button" id="btnMute" class="tape-btn" title="Toggle Prop Audio [M]">[M] SFX</button>
+        </div>
+      </header>
+
+      <section class="world-stage">
+        <canvas id="worldCanvas" width="1280" height="518" aria-label="3D Seaplane Flight Viewport"></canvas>
+      </section>
+
+      <footer class="coaming-deck">
+        <canvas id="panelCanvas" width="1280" height="138" aria-label="6-Pack Flight Instrument Panel"></canvas>
+        <div class="legend-strip">36 SORTIES · 6 BIOMES · 6 RULES · 3 AIRCRAFT · 108 LEGS · [W/S] PITCH · [A/D] BANK · [↑/↓] THR · [F] FLAPS · [C] CAM · [SPACE] DROP · [P] CHART · [R] RESET</div>
+      </footer>
+
+      <section id="chartOverlay" class="chart-overlay is-hidden" aria-label="Nautical Chart &amp; Sortie Debrief"></section>
+    </main>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
