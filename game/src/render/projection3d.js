@@ -1,6 +1,5 @@
-export function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
+import { clamp } from '../engine/math.js';
+export { clamp };
 
 export function hexToRgb(str) {
   if (Array.isArray(str)) return str;

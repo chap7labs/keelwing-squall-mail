@@ -49,10 +49,10 @@ function drawBottomCoamingStrips(ctx, w, h, session) {
     return;
   }
   if (camera.mode === 'cockpit' && aircraft.flaps > 0 && aircraft.vsiFpm < -80) {
-    const lbl = `${Math.round(aircraft.vsiFpm)} FPM · FLAPS ${aircraft.flaps}°`;
+    const lbl = `${Math.round(aircraft.vsiFpm)} FPM · FLAPS ${aircraft.flaps}° · FLARE READY`;
     ctx.font = '700 12px ui-monospace, Consolas, monospace';
     const tw = ctx.measureText(lbl).width + 22;
-    drawDockedPill(ctx, w - tw - 16, h - 32, tw, 24, 'rgba(18,30,38,0.78)', 'rgba(232,168,56,0.72)', '#f8e6be', lbl);
+    drawDockedPill(ctx, w - tw - 16, h - 32, tw, 24, 'rgba(18,30,38,0.82)', 'rgba(232,168,56,0.82)', '#f8e6be', lbl);
   }
   if (eventBanner && eventTimer > 0) {
     ctx.font = '700 12px ui-monospace, Consolas, monospace';

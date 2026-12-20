@@ -2,30 +2,10 @@ import { BIOMES, getBiomeById } from './biomes.js';
 import { WEATHER_RULES, getWeatherRuleById } from './weatherRules.js';
 
 export const GOAL_TYPES = {
-  ring: {
-    id: 'ring',
-    label: 'Mail Ring Relay',
-    shortLabel: 'MAIL RING',
-    prompt: 'Fly through gold postal ring',
-  },
-  rescue: {
-    id: 'rescue',
-    label: 'Sea Rescue Hoist',
-    shortLabel: 'RESCUE HOIST',
-    prompt: 'Pass low (< 130 FT) & slow (< 96 KT) over flare raft or press [F]',
-  },
-  arch: {
-    id: 'arch',
-    label: 'Archway Beacon',
-    shortLabel: 'ARCH GATE',
-    prompt: 'Thread the coastal sea-arch beacon',
-  },
-  landing: {
-    id: 'landing',
-    label: 'Harbor Slipway',
-    shortLabel: 'HARBOR LANDING',
-    prompt: 'Align with PAPI & touch down smoothly between harbor buoys',
-  },
+  ring: { id: 'ring', label: 'Mail Ring Relay', shortLabel: 'MAIL RING' },
+  rescue: { id: 'rescue', label: 'Sea Rescue Hoist', shortLabel: 'RESCUE HOIST' },
+  arch: { id: 'arch', label: 'Archway Beacon', shortLabel: 'ARCH GATE' },
+  landing: { id: 'landing', label: 'Harbor Slipway', shortLabel: 'HARBOR LANDING' },
 };
 
 function mulberry32(seed) {

@@ -261,12 +261,14 @@ export function buildShotState(shotNumber) {
     ac.sprayIntensity = 0.78;
     ac.throttle = 0.74;
     ac.manifold = 0.74;
-    session.squall.distanceM = 560;
+    session.squall.nx = -Math.sin(hdg + 0.25);
+    session.squall.nz = -Math.cos(hdg + 0.25);
+    session.squall.planeX = ac.x + Math.sin(hdg + 0.42) * 860;
+    session.squall.planeZ = ac.z + Math.cos(hdg + 0.42) * 860;
+    session.squall.distanceM = 460;
     session.squall.etaSec = 42;
-    session.squall.intensity = 0.24;
-    session.squall.rainDensity = 0.18;
-    session.squall.planeX = ac.x - session.squall.nx * 255;
-    session.squall.planeZ = ac.z - session.squall.nz * 255;
+    session.squall.intensity = 0.42;
+    session.squall.rainDensity = 0.24;
     session.camera.mode = 'chase';
     session.camera.heading = hdg - 0.19;
     session.camera.pitch = -0.105;
@@ -403,22 +405,10 @@ export function buildShotState(shotNumber) {
   session.debriefActive = true;
   session.viewMode = 'chart';
   session.profileHistory = [
-    { t: 0, altFt: 145, squallFt: 420, groundEffect: false },
-    { t: 8, altFt: 98, squallFt: 390, groundEffect: true },
-    { t: 16, altFt: 84, squallFt: 355, groundEffect: true },
-    { t: 24, altFt: 112, squallFt: 320, groundEffect: true },
-    { t: 32, altFt: 245, squallFt: 295, groundEffect: false },
-    { t: 40, altFt: 310, squallFt: 270, groundEffect: false },
-    { t: 48, altFt: 180, squallFt: 250, groundEffect: false },
-    { t: 56, altFt: 76, squallFt: 228, groundEffect: true },
-    { t: 64, altFt: 62, squallFt: 205, groundEffect: true },
-    { t: 72, altFt: 96, squallFt: 186, groundEffect: true },
-    { t: 80, altFt: 165, squallFt: 170, groundEffect: false },
-    { t: 88, altFt: 140, squallFt: 158, groundEffect: false },
-    { t: 96, altFt: 92, squallFt: 148, groundEffect: true },
-    { t: 104, altFt: 42, squallFt: 140, groundEffect: true },
-    { t: 114, altFt: 6, squallFt: 132, groundEffect: true },
-  ];
+    [0, 145, 420], [8, 98, 390], [16, 84, 355], [24, 112, 320], [32, 245, 295],
+    [40, 310, 270], [48, 180, 250], [56, 76, 228], [64, 62, 205], [72, 96, 186],
+    [80, 165, 170], [88, 140, 158], [96, 92, 148], [104, 42, 140], [114, 6, 132],
+  ].map(([t, altFt, squallFt]) => ({ t, altFt, squallFt, groundEffect: altFt < 120 }));
   session.shotNumber = 4;
   return session;
 }

@@ -27,7 +27,6 @@ export function renderSkyAndHorizon(ctx, vp, session) {
   let midRgb = mixRgb(midPreset, [26, 40, 62], night * 0.83);
   let horRgb = mixRgb(hexToRgb(biome.skyHorizon), [39, 58, 82], night * 0.82);
 
-  // Only darken the clear sky dome noticeably once entering storm core (> 0.4)
   const skyStorm = clamp((storm - 0.35) * 0.72, 0, 0.52);
   if (skyStorm > 0.01) {
     topRgb = mixRgb(topRgb, [36, 56, 76], skyStorm);
@@ -41,16 +40,10 @@ export function renderSkyAndHorizon(ctx, vp, session) {
     horRgb = mixRgb(horRgb, [238, 245, 255], fl * 0.8);
   }
 
-  const topCol = rgbCss(topRgb[0], topRgb[1], topRgb[2]);
-  const midCol = rgbCss(midRgb[0], midRgb[1], midRgb[2]);
-  const horCol = rgbCss(horRgb[0], horRgb[1], horRgb[2]);
-
+  const topCol = rgbCss(topRgb[0], topRgb[1], topRgb[2]), midCol = rgbCss(midRgb[0], midRgb[1], midRgb[2]), horCol = rgbCss(horRgb[0], horRgb[1], horRgb[2]);
   const skyG = ctx.createLinearGradient(0, -vp.h * 0.95, 0, 12);
-  skyG.addColorStop(0, topCol);
-  skyG.addColorStop(0.55, midCol);
-  skyG.addColorStop(1, horCol);
-  ctx.fillStyle = skyG;
-  ctx.fillRect(-vp.w * 1.4, -vp.h * 1.6, vp.w * 2.8, vp.h * 1.65 + 30);
+  skyG.addColorStop(0, topCol); skyG.addColorStop(0.55, midCol); skyG.addColorStop(1, horCol);
+  ctx.fillStyle = skyG; ctx.fillRect(-vp.w * 1.4, -vp.h * 1.6, vp.w * 2.8, vp.h * 1.65 + 30);
 
   if (night > 0.4) {
     ctx.fillStyle = `rgba(240,246,255,${(night - 0.35) * 0.85})`;
@@ -67,16 +60,13 @@ export function renderSkyAndHorizon(ctx, vp, session) {
   seaG.addColorStop(0, rgbCss(seaHorRgb[0], seaHorRgb[1], seaHorRgb[2]));
   seaG.addColorStop(0.18, rgbCss(seaTopRgb[0], seaTopRgb[1], seaTopRgb[2]));
   seaG.addColorStop(1, rgbCss(seaBotRgb[0], seaBotRgb[1], seaBotRgb[2]));
-  ctx.fillStyle = seaG;
-  ctx.fillRect(-vp.w * 1.4, -2, vp.w * 2.8, vp.h * 1.5);
+  ctx.fillStyle = seaG; ctx.fillRect(-vp.w * 1.4, -2, vp.w * 2.8, vp.h * 1.5);
 
-  // Soft luminous horizon haze band blending sea and sky
   const hazeG = ctx.createLinearGradient(0, -24, 0, 18);
   hazeG.addColorStop(0, rgbCss(horRgb[0], horRgb[1], horRgb[2], 0));
   hazeG.addColorStop(0.55, rgbCss(horRgb[0], horRgb[1], horRgb[2], 0.42));
   hazeG.addColorStop(1, rgbCss(horRgb[0], horRgb[1], horRgb[2], 0));
-  ctx.fillStyle = hazeG;
-  ctx.fillRect(-vp.w * 1.4, -24, vp.w * 2.8, 42);
+  ctx.fillStyle = hazeG; ctx.fillRect(-vp.w * 1.4, -24, vp.w * 2.8, 42);
   ctx.restore();
 
   const sv = sunVector(biome);
@@ -137,17 +127,24 @@ export function queueSquallWall(queue, vp, session) {
   const flash = squall.lightningFlash ?? 0;
 
   for (let i = 0; i < 11; i++) {
-    const u0 = (i / 11 - 0.5) * 2400;
-    const u1 = ((i + 1) / 11 - 0.5) * 2400;
+    const u0 = (i / 11 - 0.22) * 1800;
+    const u1 = ((i + 1) / 11 - 0.22) * 1800;
     const x0 = bx + tx * u0, z0 = bz + tz * u0;
     const x1 = bx + tx * u1, z1 = bz + tz * u1;
+    // Dark choppy storm-shadowed water band directly underneath squall edge
+    const wakePoly = projectPoly(vp, [
+      [x0, 0.12, z0], [x1, 0.12, z1],
+      [x1 - squall.nx * 140, 0.12, z1 - squall.nz * 140],
+      [x0 - squall.nx * 140, 0.12, z0 - squall.nz * 140],
+    ], 4);
+    if (wakePoly) queue.addPoly(wakePoly.pts, wakePoly.depth + 6, 'rgba(18,34,50,0.68)', 'rgba(218,236,248,0.22)', 1);
+
     const poly = projectPoly(vp, [
       [x0, 0, z0], [x1, 0, z1],
-      [x1 - squall.nx * 90, 340, z1 - squall.nz * 90],
-      [x0 - squall.nx * 90, 340, z0 - squall.nz * 90],
+      [x1 - squall.nx * 105, 460, z1 - squall.nz * 105],
+      [x0 - squall.nx * 105, 460, z0 - squall.nz * 105],
     ], 4);
     if (!poly) continue;
-    const topCol = flash > 0.12 && i % 4 === 1 ? '#8fa8c2' : '#1b2b3a';
     queue.addCustom(poly.depth, (ctx) => {
       const p = poly.pts;
       let minY = 1e9, maxY = -1e9, minX = 1e9, maxX = -1e9;
@@ -155,32 +152,44 @@ export function queueSquallWall(queue, vp, session) {
         if (pt[0] < minX) minX = pt[0]; if (pt[0] > maxX) maxX = pt[0];
         if (pt[1] < minY) minY = pt[1]; if (pt[1] > maxY) maxY = pt[1];
       }
+      const a = i === 0 ? 0.36 : i === 1 ? 0.68 : 0.92;
       const g = ctx.createLinearGradient(0, minY, 0, maxY);
-      g.addColorStop(0, topCol);
-      g.addColorStop(0.38, '#2a3e52');
-      g.addColorStop(1, 'rgba(42,62,82,0.72)');
+      g.addColorStop(0, rgbCss(24, 38, 58, a));
+      g.addColorStop(0.38, rgbCss(38, 58, 84, a * 0.92));
+      g.addColorStop(0.84, rgbCss(58, 84, 112, a * 0.62));
+      g.addColorStop(1, rgbCss(148, 178, 200, a * 0.24));
       ctx.save();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.moveTo(p[0][0], p[0][1]);
-      for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0], p[k][1]);
+      ctx.moveTo(p[0][0] - 2, p[0][1]);
+      for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0] + (k < 3 ? 2 : 0), p[k][1]);
       ctx.closePath();
       ctx.fillStyle = g;
       ctx.fill();
+      ctx.save();
       ctx.clip();
-      ctx.strokeStyle = 'rgba(186,212,232,0.24)';
-      ctx.lineWidth = 1.2;
-      const step = Math.max(12, (maxX - minX) / 7);
-      const drift = ((squall.clock || 0) * 140) % step;
+      ctx.strokeStyle = `rgba(208,228,244,${(0.28 * a).toFixed(2)})`;
+      ctx.lineWidth = 1.4;
+      const step = Math.max(10, (maxX - minX) / 7);
+      const drift = ((squall.clock || 0) * 150) % step;
       ctx.beginPath();
-      for (let rx = minX - 40 + drift; rx < maxX + 40; rx += step) {
-        ctx.moveTo(rx, minY + (maxY - minY) * 0.25);
-        ctx.lineTo(rx - 26, maxY);
+      for (let rx = minX - 20 + drift; rx < maxX + 80; rx += step) {
+        ctx.moveTo(rx, minY + (maxY - minY) * 0.22);
+        ctx.lineTo(rx - 68, maxY);
       }
       ctx.stroke();
-      ctx.fillStyle = '#14202c';
-      ctx.beginPath();
-      ctx.ellipse((p[2][0] + p[3][0]) * 0.5, (p[2][1] + p[3][1]) * 0.5, Math.abs(p[2][0] - p[3][0]) * 0.62, 22, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (i === 3 || i === 5) {
+        const lx = (minX + maxX) * 0.52, ly0 = minY + (maxY - minY) * 0.28, ly1 = minY + (maxY - minY) * 0.86;
+        ctx.strokeStyle = 'rgba(255,235,172,0.9)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly0);
+        ctx.lineTo(lx - 11, ly0 + (ly1 - ly0) * 0.34);
+        ctx.lineTo(lx + 7, ly0 + (ly1 - ly0) * 0.56);
+        ctx.lineTo(lx - 13, ly1);
+        ctx.stroke();
+      }
+      ctx.restore();
       ctx.restore();
     });
   }

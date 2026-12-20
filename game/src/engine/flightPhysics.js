@@ -1,3 +1,5 @@
+import { clamp } from './math.js';
+
 export const FT_PER_M = 3.28084;
 export const KT_PER_MPS = 1.94384;
 export const FPM_PER_MPS = 196.85;
@@ -5,10 +7,6 @@ export const GROUND_EFFECT_ALT_FT = 120;
 export const HIGH_ALT_PENALTY_FT = 800;
 
 const GRAVITY = 9.81;
-
-function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
 
 export function createAircraftState(airframe, spawn) {
   const cruiseMps = airframe.cruiseKt / KT_PER_MPS;

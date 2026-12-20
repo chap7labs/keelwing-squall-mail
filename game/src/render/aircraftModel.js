@@ -159,27 +159,26 @@ export function queueChaseAircraft(queue, vp, session) {
   const spkT = session.damage?.floatSparkTimer ?? 0;
   if (spkT > 0.04) {
     const rSide = (session.damage.zones.rightFloat ?? 1) <= (session.damage.zones.leftFloat ?? 1) ? 1 : -1;
-    const spPt = projectPoint(vp, ...toW(f, rSide * hs * 0.62, -0.3, 0.2), 0.5);
-    if (spPt) queue.addCustom(spPt.z - 1.2, (ctx) => {
+    // Shift origin slightly aft and below right pontoon float so banked Petrel S-4 stays unoccluded
+    const spPt = projectPoint(vp, ...toW(f, rSide * hs * 0.64, -0.58, -0.8), 0.5);
+    if (spPt) queue.addCustom(spPt.z + 0.4, (ctx) => {
       const sc = clamp(spPt.s * 0.92, 1.3, 6.8);
-      // Tapered translucent white spray plumes streaming aft-upward
       ctx.lineCap = 'round';
-      for (let k = 0; k < 11; k++) {
-        const a = -Math.PI * 0.88 + (k / 10) * Math.PI * 0.72;
+      for (let k = 0; k < 10; k++) {
+        const a = Math.PI * 0.55 + (k / 9) * Math.PI * 0.65;
         const len = (10 + (k % 3) * 7) * sc;
         ctx.strokeStyle = `rgba(244,252,255,${(0.62 * spkT).toFixed(2)})`;
         ctx.lineWidth = (3.8 - (k % 3) * 0.8) * sc * 0.35;
         ctx.beginPath(); ctx.moveTo(spPt.x, spPt.y);
-        ctx.lineTo(spPt.x + Math.cos(a) * len, spPt.y + Math.sin(a) * len * 0.58); ctx.stroke();
+        ctx.lineTo(spPt.x + Math.cos(a) * len, spPt.y + Math.sin(a) * len * 0.55); ctx.stroke();
       }
-      // Crisp radiating amber/gold spark streaks
-      for (let k = 0; k < 14; k++) {
-        const a = -Math.PI * 0.95 + (k / 13) * Math.PI * 1.1;
-        const len = (12 + ((k * 7) % 14)) * sc;
+      for (let k = 0; k < 12; k++) {
+        const a = Math.PI * 0.12 + (k / 11) * Math.PI * 1.15;
+        const len = (11 + ((k * 7) % 13)) * sc;
         ctx.strokeStyle = k % 2 === 0 ? '#ffe484' : '#ff7b29';
-        ctx.lineWidth = k % 2 === 0 ? 2.6 : 1.9;
+        ctx.lineWidth = k % 2 === 0 ? 2.5 : 1.8;
         ctx.beginPath(); ctx.moveTo(spPt.x, spPt.y);
-        ctx.lineTo(spPt.x + Math.cos(a) * len, spPt.y + Math.sin(a) * len * 0.82); ctx.stroke();
+        ctx.lineTo(spPt.x + Math.cos(a) * len, spPt.y + Math.sin(a) * len * 0.72); ctx.stroke();
       }
     });
   }
@@ -222,39 +221,36 @@ export function renderCockpitInterior(ctx, vp, session) {
   ctx.lineTo(w - 76, 46); ctx.lineTo(76, 46); ctx.lineTo(34, h); ctx.lineTo(0, h);
   ctx.closePath(); ctx.fill();
 
-  for (const [x0, y0, x1, y1, lw] of [[225, 0, 178, h, 16], [w - 225, 0, w - 178, h, 16], [w * 0.5, 0, w * 0.5, h, 12]]) {
+  // Wide panoramic center windscreen flanked by two slim outer A-pillar struts (zero center bar!)
+  for (const [x0, y0, x1, y1, lw] of [[186, 0, 148, h, 14], [w - 186, 0, w - 148, h, 14]]) {
     ctx.strokeStyle = frameCol; ctx.lineWidth = lw;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     ctx.strokeStyle = bevelCol; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x0 + 5, y0); ctx.lineTo(x1 + 5, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0 + 4, y0); ctx.lineTo(x1 + 4, y1); ctx.stroke();
   }
 
   ctx.fillStyle = '#6c736b';
   for (let rx = 92; rx <= w - 92; rx += 54) { ctx.beginPath(); ctx.arc(rx, 24, 2.2, 0, Math.PI * 2); ctx.fill(); }
-  for (let ry = 42; ry < h - 40; ry += 48) { ctx.beginPath(); ctx.arc(w * 0.5, ry, 2, 0, Math.PI * 2); ctx.fill(); }
 
   // Subtle curved flying-boat nose bow cowl peaking above lower glareshield
   ctx.fillStyle = night > 0.4 ? '#5c5852' : af.deckColor;
   ctx.beginPath();
-  ctx.moveTo(w * 0.34, h - 18);
-  ctx.quadraticCurveTo(w * 0.5, h - 42, w * 0.66, h - 18);
+  ctx.moveTo(w * 0.36, h - 18);
+  ctx.quadraticCurveTo(w * 0.5, h - 38, w * 0.64, h - 18);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = af.hullColor;
   ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.5, h - 30);
-  ctx.lineTo(w * 0.5, h - 18);
-  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w * 0.5, h - 28); ctx.lineTo(w * 0.5, h - 18); ctx.stroke();
 
   ctx.fillStyle = '#1b201c'; ctx.fillRect(0, h - 18, w, 18);
   ctx.fillStyle = night > 0.4 ? 'rgba(255,184,77,0.16)' : 'rgba(255,230,175,0.05)';
   ctx.fillRect(0, h - 22, w, 22);
 
-  const cx = w * 0.5, cy = h - 38;
-  ctx.fillStyle = '#1d221f'; ctx.strokeStyle = '#49504a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#101412'; ctx.fillRect(cx - 16, cy - 8, 32, 16);
-  ctx.fillStyle = '#ffb84d'; ctx.font = '700 10px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center';
-  ctx.fillText(`${String(Math.round(ac.headingDeg)).padStart(3, '0')}°`, cx, cy + 4);
+  const cx = w * 0.5, cy = h - 26;
+  ctx.fillStyle = '#1d221f'; ctx.strokeStyle = '#535b54'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#101412'; ctx.fillRect(cx - 14, cy - 7, 28, 14);
+  ctx.fillStyle = '#ffb84d'; ctx.font = '700 9px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center';
+  ctx.fillText(`${String(Math.round(ac.headingDeg)).padStart(3, '0')}°`, cx, cy + 3);
 }

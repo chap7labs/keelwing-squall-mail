@@ -1,3 +1,4 @@
+import { activeTargetDistanceM } from '../engine/math.js';
 import { clamp } from './projection3d.js';
 
 const MONO = 'ui-monospace,Consolas,monospace';
@@ -5,20 +6,25 @@ function tickLine(ctx, x0, y0, x1, y1, col, lw) {
   ctx.strokeStyle = col; ctx.lineWidth = lw;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 }
+function rRect(ctx, x, y, w, h, rad, fill, stroke) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, rad);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+}
 
 function drawBezel(ctx, cx, cy, r, night) {
   ctx.fillStyle = '#121613'; ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.fill();
   const rim = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-  rim.addColorStop(0, '#444b44'); rim.addColorStop(1, '#1b1f1c');
+  rim.addColorStop(0, '#5a645a'); rim.addColorStop(1, '#1b1f1c');
   ctx.strokeStyle = rim; ctx.lineWidth = 3.5;
   ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, Math.PI * 2); ctx.stroke();
 
   const face = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
-  face.addColorStop(0, night > 0.3 ? '#222820' : '#1b201c'); face.addColorStop(1, '#0e110f');
+  face.addColorStop(0, night > 0.3 ? '#252c23' : '#1e2420'); face.addColorStop(1, '#0e110f');
   ctx.fillStyle = face; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
   const lamp = ctx.createRadialGradient(cx, cy - r * 0.45, 4, cx, cy, r);
-  lamp.addColorStop(0, `rgba(255,190,96,${(0.08 + night * 0.12).toFixed(2)})`); lamp.addColorStop(1, 'rgba(255,190,96,0)');
+  lamp.addColorStop(0, `rgba(255,198,108,${(0.12 + night * 0.14).toFixed(2)})`); lamp.addColorStop(1, 'rgba(255,190,96,0)');
   ctx.fillStyle = lamp; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
   const sc = r * 0.94; ctx.fillStyle = '#5b635b';
@@ -143,8 +149,8 @@ function drawVSIAndLamps(ctx, cx, cy, r, ac, night) {
   ];
   for (let i = 0; i < lamps.length; i++) {
     const [lbl, on, bg, fg, bd] = lamps[i], ly = 22 + i * 24;
-    ctx.fillStyle = on ? bg : '#151916'; ctx.strokeStyle = on ? bd : '#313832'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(lx, ly, 76, 19, 3); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 1.2;
+    rRect(ctx, lx, ly, 76, 19, 3, on ? bg : '#151916', on ? bd : '#313832');
     ctx.fillStyle = on ? fg : '#5b635c'; ctx.font = `700 10px ${MONO}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, lx + 38, ly + 10);
   }
@@ -154,25 +160,26 @@ const zCol = (v) => (v >= 0.78 ? '#48c77e' : v >= 0.45 ? '#f2ad3d' : '#ff4f42');
 
 function drawEngineFuelSchematic(ctx, x0, session) {
   const { aircraft, damage } = session, y0 = 12, px = x0 + 14;
-  ctx.fillStyle = '#151916'; ctx.strokeStyle = '#3b423c'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(x0, y0, 310, 114, 6); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1.5;
+  rRect(ctx, x0, y0, 310, 114, 6, '#151916', '#3b423c');
 
   ctx.font = `700 9px ${MONO}`; ctx.textAlign = 'left';
   ctx.fillStyle = '#9aa89c'; ctx.fillText(`THR ${Math.round(aircraft.throttle * 100)}%`, px, y0 + 18);
   ctx.fillStyle = '#252c27'; ctx.fillRect(px, y0 + 24, 132, 8);
   ctx.fillStyle = '#63b8e8'; ctx.fillRect(px, y0 + 24, 132 * clamp(aircraft.manifold, 0, 1), 8);
 
-  const fp = clamp(aircraft.fuelPct, 0, 100);
-  ctx.fillStyle = '#9aa89c'; ctx.fillText(`FUEL ${Math.round(fp)}%`, px, y0 + 48);
+  const fp = clamp(aircraft.fuelPct, 0, 100), bingo = fp <= 30;
+  ctx.fillStyle = bingo ? '#ffd166' : '#9aa89c';
+  ctx.fillText(bingo ? `BINGO ${Math.round(fp)}%` : `FUEL ${Math.round(fp)}%`, px, y0 + 48);
   ctx.fillStyle = '#252c27'; ctx.fillRect(px, y0 + 54, 132, 11);
-  ctx.fillStyle = fp < 16 ? '#ff5247' : fp < 32 ? '#f5a623' : '#57cf87';
+  ctx.fillStyle = fp < 16 ? '#ff5247' : bingo ? '#f5a623' : '#57cf87';
   ctx.fillRect(px, y0 + 54, (132 * fp) / 100, 11);
 
   const ge = Boolean(aircraft.inGroundEffect);
-  ctx.fillStyle = ge ? '#164d36' : '#1b201c'; ctx.strokeStyle = ge ? '#52eb9c' : '#353d37'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.roundRect(px, y0 + 75, 132, 26, 4); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = ge ? '#aaffd2' : '#59635b'; ctx.font = `800 11px ${MONO}`; ctx.textAlign = 'center';
-  ctx.fillText(ge ? 'GRND EFF -28%' : 'ALT > 120 FT', px + 66, y0 + 91);
+  ctx.lineWidth = 1.6;
+  rRect(ctx, px, y0 + 75, 132, 26, 4, ge ? '#16583c' : '#1b201c', ge ? '#63f5aa' : '#353d37');
+  ctx.fillStyle = ge ? '#b8ffe0' : '#59635b'; ctx.font = `800 10px ${MONO}`; ctx.textAlign = 'center';
+  ctx.fillText(ge ? 'GRND EFF -28% FUEL' : 'ALT > 120 FT', px + 66, y0 + 91);
 
   const sx = x0 + 230, sy = y0 + 58, z = damage?.zones || {};
   ctx.fillStyle = '#b4c0b6'; ctx.font = `700 9px ${MONO}`; ctx.fillText(`HULL ${Math.round(damage?.hullPct ?? 100)}%`, sx, y0 + 16);
@@ -212,20 +219,27 @@ export function renderInstrumentPanel(canvas, session) {
   drawEngineFuelSchematic(ctx, 948, session);
 
   const leg = wp ? `${wp.index + 1}/${session.world.waypoints.length} · ${wp.label}` : 'HARBOR';
-  const distM = wp ? Math.round(Math.hypot(wp.x - session.aircraft.x, wp.z - session.aircraft.z)) : 0;
-  ctx.fillStyle = '#151a17'; ctx.strokeStyle = '#3b423c'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.roundRect(760, 14, 174, 110, 6); ctx.fill(); ctx.stroke();
+  const distM = Math.round(activeTargetDistanceM(session));
+  ctx.lineWidth = 1.4;
+  rRect(ctx, 760, 14, 174, 110, 6, '#151a17', '#3b423c');
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#8fa394'; ctx.font = `700 9px ${MONO}`; ctx.fillText('ACTIVE LEG', 772, 32);
-  ctx.fillStyle = '#f4ecda'; ctx.font = `800 12px ${MONO}`; ctx.fillText(leg, 772, 49);
+  ctx.fillStyle = '#8fa394'; ctx.font = `700 9px ${MONO}`; ctx.fillText('ACTIVE LEG', 772, 31);
+  ctx.fillStyle = '#f4ecda'; ctx.font = `800 12px ${MONO}`; ctx.fillText(leg, 772, 47);
   ctx.fillStyle = '#ffb84d'; ctx.font = `700 11px ${MONO}`;
-  ctx.fillText(`DIST ${distM} M · BRG ${wpBrg !== null ? String(Math.round(wpBrg)).padStart(3, '0') : '---'}°`, 772, 68);
-  const sqTxt = session.squall.active
-    ? `SQUALL ${session.squall.etaSec > 0 ? `T-${session.squall.etaSec}S` : 'CORE'} (${Math.round(session.squall.distanceM)}M)`
-    : `${session.rule.name.toUpperCase()} (${session.rule.badge})`;
-  ctx.fillStyle = session.squall.active && session.squall.distanceM < 250 ? '#ff7d6b' : '#96c9dc';
-  ctx.font = `700 10px ${MONO}`; ctx.fillText(sqTxt, 772, 92);
+  ctx.fillText(`DIST ${distM} M · BRG ${wpBrg !== null ? String(Math.round(wpBrg)).padStart(3, '0') : '---'}°`, 772, 65);
+
+  const sqClose = session.squall.active && (session.squall.etaSec <= 15 || session.squall.distanceM < 250);
+  if (sqClose) {
+    ctx.lineWidth = 1.1;
+    rRect(ctx, 770, 74, 154, 19, 3, '#472512', '#ff9f43');
+    ctx.fillStyle = '#ffe0a6'; ctx.font = `800 9.5px ${MONO}`; ctx.fillText('CLIMB -> CLEAR SQUALL', 777, 87);
+  } else {
+    const sqTxt = session.squall.active
+      ? `SQUALL ${session.squall.etaSec > 0 ? `T-${session.squall.etaSec}S` : 'CORE'} (${Math.round(session.squall.distanceM)}M)`
+      : `${session.rule.name.toUpperCase()} (${session.rule.badge})`;
+    ctx.fillStyle = '#96c9dc'; ctx.font = `700 10px ${MONO}`; ctx.fillText(sqTxt, 772, 87);
+  }
   ctx.fillStyle = '#9aa89c'; ctx.font = `700 9px ${MONO}`;
   ctx.fillText(`${session.airframe.name.toUpperCase()} · ${session.biome.name.toUpperCase()}`, 772, 110);
 }
@@ -254,10 +268,8 @@ export function renderCompassTape(canvas, headingDeg, targetBearingDeg) {
     ctx.fillStyle = '#ff8a2b';
     ctx.beginPath(); ctx.moveTo(bx, h - 1); ctx.lineTo(bx - 6, h - 10); ctx.lineTo(bx + 6, h - 10); ctx.closePath(); ctx.fill();
   }
-  // Mask sliding ticks cleanly behind center HDG box
   ctx.fillStyle = '#0d1821'; ctx.fillRect(cx - 38, 1, 76, 21);
-  ctx.fillStyle = '#1b3550'; ctx.strokeStyle = '#e8a838'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.roundRect(cx - 34, 2, 68, 18, 3); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1.2; rRect(ctx, cx - 34, 2, 68, 18, 3, '#1b3550', '#e8a838');
   ctx.fillStyle = '#fff5dc'; ctx.font = `800 11px ${MONO}`;
   ctx.fillText(`HDG ${String(Math.round(headingDeg)).padStart(3, '0')}°`, cx, 11.5);
 }

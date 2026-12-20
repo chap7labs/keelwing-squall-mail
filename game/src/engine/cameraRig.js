@@ -1,6 +1,4 @@
-function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
+import { clamp } from './math.js';
 
 function lerpAngle(a, b, t) {
   let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;

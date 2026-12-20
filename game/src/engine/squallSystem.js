@@ -1,6 +1,4 @@
-function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
+import { clamp } from './math.js';
 
 export function createSquallState(sortie, rule, spawn) {
   const active = Boolean(rule?.squallActive);

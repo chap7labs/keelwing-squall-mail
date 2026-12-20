@@ -44,24 +44,24 @@ function buildAltitudeSvg(session) {
   if (sqPts.length >= 2) {
     const bot = sqPts.map((s) => `${px(s.t)},${py(s.squallFt)}`).join(' ');
     const top = sqPts.map((s) => `${px(s.t)},${pT}`).reverse().join(' ');
-    sqSvg = `<polygon points="${bot} ${top}" fill="rgba(41,67,94,0.24)"/><polyline points="${bot}" fill="none" stroke="#2c4e70" stroke-width="2" stroke-dasharray="4 3"/>`;
+    sqSvg = `<polygon points="${bot} ${top}" fill="rgba(34,58,86,0.32)"/><polyline points="${bot}" fill="none" stroke="#1e3c5c" stroke-width="2.8" stroke-dasharray="5 3"/>`;
   }
 
   const dots = [0.28, 0.62, 0.96].map((f, idx) => {
     const s = hist[Math.min(hist.length - 1, Math.floor(f * (hist.length - 1)))];
     const col = session.world.waypoints[idx]?.cleared ? '#e08b22' : '#7b8c9e';
-    return `<circle cx="${px(s.t)}" cy="${py(s.altFt)}" r="4.2" fill="${col}" stroke="#1b3550" stroke-width="1.3"/>`;
+    return `<circle cx="${px(s.t)}" cy="${py(s.altFt)}" r="5.2" fill="${col}" stroke="#1b3550" stroke-width="1.6"/>`;
   }).join('');
 
   return `<svg viewBox="0 0 ${W} ${H}" class="profile-svg" aria-label="Altitude vs Squall Wall Profile">` +
     `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#fbf6ea" stroke="#c7b99a"/>` +
-    `<rect x="${pL}" y="${geY}" width="${pw}" height="${(pT + ph - Number(geY)).toFixed(1)}" fill="rgba(46,145,96,0.16)"/>` +
-    `<line x1="${pL}" y1="${geY}" x2="${pL + pw}" y2="${geY}" stroke="#268757" stroke-width="1.2" stroke-dasharray="3 2"/>` +
+    `<rect x="${pL}" y="${geY}" width="${pw}" height="${(pT + ph - Number(geY)).toFixed(1)}" fill="rgba(46,145,96,0.18)"/>` +
+    `<line x1="${pL}" y1="${geY}" x2="${pL + pw}" y2="${geY}" stroke="#1f7a4d" stroke-width="1.5" stroke-dasharray="4 2"/>` +
     sqSvg +
-    `<polyline points="${altPts}" fill="none" stroke="#c63b2d" stroke-width="2.6" stroke-linejoin="round"/>` +
+    `<polyline points="${altPts}" fill="none" stroke="#c63b2d" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>` +
     dots +
-    `<text x="${pL + 6}" y="${(pT + ph - 5).toFixed(1)}" font-size="8.5" font-weight="800" fill="#1e6b45">GROUND EFFECT &lt;120 FT (-28% FUEL)</text>` +
-    (sqPts.length >= 2 ? `<text x="${pL + pw - 6}" y="${pT + 12}" text-anchor="end" font-size="8.5" font-weight="800" fill="#244260">SQUALL CEILING</text>` : '') +
+    `<text x="${pL + 6}" y="${(pT + ph - 5).toFixed(1)}" font-size="9" font-weight="800" fill="#175e3c">GROUND EFFECT &lt;120 FT</text>` +
+    (sqPts.length >= 2 ? `<text x="${pL + pw - 6}" y="${pT + 13}" text-anchor="end" font-size="9" font-weight="800" fill="#1b3550">SQUALL CEILING</text>` : '') +
     `<text x="${pL - 4}" y="${pT + 8}" text-anchor="end" font-size="9" fill="#41566b">400</text>` +
     `<text x="${pL - 4}" y="${(Number(geY) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#1e6b45">120</text>` +
     `<text x="${pL - 4}" y="${pT + ph}" text-anchor="end" font-size="9" fill="#41566b">0 FT</text>` +
@@ -83,12 +83,15 @@ export function renderChartOverlay(container, session, handlers) {
     const bs = SORTIES.filter((s) => s.biomeId === biome.id);
     const pips = WEATHER_RULES.map((rule) => {
       const s = bs.find((x) => x.ruleId === rule.id);
-      const cls = `rule-pip ${session.completedSorties.has(s.id) ? 'is-done' : ''} ${s.id === activeSortie.id ? 'is-current' : ''}`;
-      return `<button type="button" class="${cls}" data-sortie-idx="${s.index}" title="#${s.number} ${biome.name} × ${rule.name}"><span class="pip-num">${s.number}</span><span>${rule.code}</span></button>`;
+      const done = session.completedSorties.has(s.id);
+      const curr = s.id === activeSortie.id;
+      const cls = `rule-pip ${done ? 'is-done' : ''} ${curr ? 'is-current' : ''}`;
+      const lbl = `#${s.number} ${biome.name} x ${rule.name}`;
+      return `<button type="button" class="${cls}" data-sortie-idx="${s.index}" title="${lbl}" aria-label="${lbl}"></button>`;
     }).join('');
-    return `<div class="biome-card"><div class="biome-thumb-wrap"><canvas class="biome-thumb" width="218" height="118" data-biome-id="${biome.id}"></canvas><div class="biome-badge">${biome.region}</div></div>` +
+    return `<div class="biome-card"><div class="biome-thumb-wrap"><canvas class="biome-thumb" width="224" height="148" data-biome-id="${biome.id}"></canvas><div class="biome-badge">${biome.region}</div></div>` +
       `<div class="biome-title-row"><strong>${biome.name}</strong><span>${bs.filter((s) => session.completedSorties.has(s.id)).length}/6</span></div>` +
-      `<div class="biome-sub">${biome.tagline}</div><div class="biome-pips">${pips}</div></div>`;
+      `<div class="biome-pips">${pips}</div></div>`;
   }).join('');
 
   const ringsLbl = `${session.ringsCleared}/${session.ringsTotal} RINGS`;

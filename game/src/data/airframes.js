@@ -2,8 +2,8 @@ export const AIRFRAMES = [
   {
     id: 'keelwing-mk1',
     name: 'Keelwing Mk.I',
-    role: 'Nordic Postal Flying Boat',
-    tagline: 'Balanced twin-radial hull built for fjord mail relays and tight slipway flares.',
+    role: 'Postal Boat',
+    tagline: 'Balanced twin-radial fjord mail boat.',
     hullColor: '#c63b2d',
     deckColor: '#f4efe4',
     accentColor: '#e8a838',
@@ -27,8 +27,8 @@ export const AIRFRAMES = [
   {
     id: 'petrel-s4',
     name: 'Petrel S-4',
-    role: 'Nimble Sea-Rescue Skimmer',
-    tagline: 'Short-coupled rescue boat with low stall speed and crisp wave-top authority.',
+    role: 'Rescue Skimmer',
+    tagline: 'Nimble wave-top rescue flying boat.',
     hullColor: '#2e6f73',
     deckColor: '#f0ece1',
     accentColor: '#f27c2c',
@@ -52,8 +52,8 @@ export const AIRFRAMES = [
   {
     id: 'albatross-h8',
     name: 'Albatross H-8',
-    role: 'Long-Range Heavy Tanker',
-    tagline: 'Reinforced chine hull and deep fuel tanks for multi-leg storm corridors.',
+    role: 'Heavy Tanker',
+    tagline: 'Reinforced chine hull for long storm corridors.',
     hullColor: '#27415c',
     deckColor: '#ece6d8',
     accentColor: '#d95b38',
