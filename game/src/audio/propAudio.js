@@ -54,15 +54,14 @@ export function createPropAudio() {
 
   function update(session, dt) {
     if (!unlocked || !ctx || !master || ctx.state === 'suspended') return;
-    const now = ctx.currentTime, rpm = 44 + session.aircraft.manifold * 48;
+    const now = ctx.currentTime, rpm = 44 + session.aircraft.manifold * 48, inFl = session.viewMode === 'flight';
     oscA.frequency.setTargetAtTime(rpm, now, 0.08); oscB.frequency.setTargetAtTime(rpm * 1.022, now, 0.08);
     propFilter.frequency.setTargetAtTime(140 + session.aircraft.manifold * 260, now, 0.08);
     propGain.gain.setTargetAtTime(0.07 + session.aircraft.manifold * 0.09, now, 0.08);
-    sprayGain.gain.setTargetAtTime(session.viewMode === 'flight' ? session.aircraft.sprayIntensity * 0.14 : 0, now, 0.1);
-    rainGain.gain.setTargetAtTime(session.viewMode === 'flight' ? session.squall.rainDensity * 0.16 : 0, now, 0.1);
-
+    sprayGain.gain.setTargetAtTime(inFl ? session.aircraft.sprayIntensity * 0.14 : 0, now, 0.1);
+    rainGain.gain.setTargetAtTime(inFl ? session.squall.rainDensity * 0.16 : 0, now, 0.1);
     stallCooldown = Math.max(0, stallCooldown - dt);
-    if (session.aircraft.stallWarning && session.viewMode === 'flight' && stallCooldown <= 0) { playTone(740, 0.12, 'square', 0.1); stallCooldown = 0.55; }
+    if (session.aircraft.stallWarning && inFl && stallCooldown <= 0) { playTone(740, 0.12, 'square', 0.1); stallCooldown = 0.55; }
     for (const ev of session.soundEvents) {
       if (ev === 'chime') { playTone(587.33, 0.14, 'triangle', 0.18); playTone(880, 0.28, 'triangle', 0.16, 0.09); }
       else if (ev === 'impact') { playTone(95, 0.22, 'sawtooth', 0.26); playTone(145, 0.14, 'square', 0.15); }

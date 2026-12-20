@@ -8,32 +8,27 @@
 </head>
 <body>
   <div id="viewportWrap">
-    <main id="stage" aria-label="KEELWING Flight Stage">
+    <main id="stage" aria-label="KEELWING">
       <header class="top-tape">
         <div class="tape-left">
           <span class="brand-mark">KEELWING</span>
           <span id="sortieBadge" class="sortie-badge">SORTIE 14/36 · FJORD SOUND × SQUALL WALL</span>
         </div>
-        <canvas id="compassTape" width="356" height="36" aria-label="Heading Compass Tape"></canvas>
+        <canvas id="compassTape" width="356" height="36" aria-label="Compass Tape"></canvas>
         <div class="tape-right">
           <span id="hudSpeed" class="hud-val hud-primary">SPD 98 KT</span>
           <span id="hudAlt" class="hud-val hud-primary">ALT 112 FT</span>
           <span id="hudSquall" class="hud-val hud-warn">SQUALL 00:42</span>
-          <button type="button" id="btnChart" class="tape-btn" title="Toggle Nautical Chart [P]">[P] CHART</button>
-          <button type="button" id="btnMute" class="tape-btn" title="Toggle Prop Audio [M]">[M] SFX</button>
+          <button type="button" id="btnChart" class="tape-btn" title="Chart [P]">[P] CHART</button>
+          <button type="button" id="btnMute" class="tape-btn" title="Audio [M]">[M] SFX</button>
         </div>
       </header>
-
-      <section class="world-stage">
-        <canvas id="worldCanvas" width="1280" height="518" aria-label="3D Seaplane Flight Viewport"></canvas>
-      </section>
-
+      <section class="world-stage"><canvas id="worldCanvas" width="1280" height="518" aria-label="3D Viewport"></canvas></section>
       <footer class="coaming-deck">
-        <canvas id="panelCanvas" width="1280" height="138" aria-label="6-Pack Flight Instrument Panel"></canvas>
-        <div class="legend-strip">36 SORTIES · 6 BIOMES · 6 RULES · 3 AIRCRAFT · 108 LEGS · [W/S] PITCH · [A/D] BANK · [↑/↓] THR · [F] FLAPS · [1/2] CALL · [C] CAM · [SPACE] DROP · [P] CHART · [R] RESET</div>
+        <canvas id="panelCanvas" width="1280" height="138" aria-label="6-Pack Instrument Panel"></canvas>
+        <div class="legend-strip">216 FLIGHTS · 36 SORTIES · 6 BIOMES · 6 RULES · 3 AIRCRAFT · 2 PAYLOADS · [1/2] FORK · [G] PATCH · [F] FLAPS · [C] CAM · [P] CHART · [M] SFX</div>
       </footer>
-
-      <section id="chartOverlay" class="chart-overlay is-hidden" aria-label="Nautical Chart &amp; Sortie Debrief"></section>
+      <section id="chartOverlay" class="chart-overlay is-hidden" aria-label="Navigation Chart"></section>
     </main>
   </div>
   <script type="module" src="./src/main.js"></script>

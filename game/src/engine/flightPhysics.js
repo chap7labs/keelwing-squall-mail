@@ -1,3 +1,4 @@
+import { getDamageDragMult } from './collisionDamage.js';
 import { clamp } from './math.js';
 
 export const FT_PER_M = 3.28084;
@@ -9,76 +10,46 @@ export const HIGH_ALT_PENALTY_FT = 800;
 const GRAVITY = 9.81;
 
 export function createAircraftState(airframe, spawn) {
-  const cruiseMps = airframe.cruiseKt / KT_PER_MPS;
-  const hdg = spawn.heading ?? 0;
+  const cruiseMps = airframe.cruiseKt / KT_PER_MPS, hdg = spawn.heading ?? 0;
   return {
-    x: spawn.x ?? 0,
-    y: spawn.y ?? 42,
-    z: spawn.z ?? 0,
-    vx: Math.sin(hdg) * cruiseMps,
-    vy: 0,
-    vz: Math.cos(hdg) * cruiseMps,
-    heading: hdg,
-    pitch: 0.02,
-    roll: 0,
-    throttle: 0.72,
-    targetThrottle: 0.72,
-    flaps: 0,
-    airbrake: false,
-    fuel: airframe.fuelCap,
-    fuelPct: 100,
-    fuelBurnPerSec: 0,
-    fuelSavedInGe: 0,
-    airspeedMps: cruiseMps,
-    airspeedKt: airframe.cruiseKt,
-    altitudeFt: (spawn.y ?? 42) * FT_PER_M,
-    vsiFpm: 0,
-    headingDeg: ((hdg * 180) / Math.PI + 360) % 360,
-    aoaDeg: 2.2,
-    inGroundEffect: false,
-    groundEffectFactor: 0,
-    sprayIntensity: 0,
-    stallWarning: false,
-    overspeedWarning: false,
-    fuelBingo: false,
-    propAngle: 0,
-    engineTemp: 0.62,
-    manifold: 0.72,
-    aileron: 0,
-    elevator: 0,
-    rudder: 0,
-    onWater: false,
+    x: spawn.x ?? 0, y: spawn.y ?? 42, z: spawn.z ?? 0,
+    vx: Math.sin(hdg) * cruiseMps, vy: 0, vz: Math.cos(hdg) * cruiseMps,
+    heading: hdg, pitch: 0.02, roll: 0, throttle: 0.72, targetThrottle: 0.72, flaps: 0, airbrake: false,
+    fuel: airframe.fuelCap, fuelPct: 100, fuelBurnPerSec: 0, fuelSavedInGe: 0,
+    airspeedMps: cruiseMps, airspeedKt: airframe.cruiseKt, altitudeFt: (spawn.y ?? 42) * FT_PER_M, vsiFpm: 0,
+    headingDeg: ((hdg * 180) / Math.PI + 360) % 360, aoaDeg: 2.2,
+    inGroundEffect: false, groundEffectFactor: 0, sprayIntensity: 0,
+    stallWarning: false, overspeedWarning: false, fuelBingo: false,
+    propAngle: 0, engineTemp: 0.62, manifold: 0.72, aileron: 0, elevator: 0, rudder: 0, onWater: false,
   };
 }
 
-export function stepFlightPhysics(state, input, airframe, weather, world, dt) {
+export function stepFlightPhysics(state, input, airframe, weather, world, dt, damage = null) {
   const step = clamp(dt, 0.001, 0.05);
   if (input.throttleDelta) state.targetThrottle = clamp(state.targetThrottle + input.throttleDelta * step * 0.75, 0, 1);
   if (state.fuel <= 0.01) state.targetThrottle = 0;
-  state.throttle += (state.targetThrottle - state.throttle) * Math.min(1, step * 5.0);
+  state.throttle += (state.targetThrottle - state.throttle) * Math.min(1, step * 5);
   state.manifold += (state.throttle - state.manifold) * Math.min(1, step * 3.5);
   state.engineTemp += ((0.35 + state.manifold * 0.55) - state.engineTemp) * Math.min(1, step * 0.9);
   state.propAngle = (state.propAngle + (14 + state.manifold * 44) * step) % (Math.PI * 2);
 
-  const rollInput = clamp(input.roll ?? 0, -1, 1), pitchInput = clamp(input.pitch ?? 0, -1, 1), yawInput = clamp(input.yaw ?? 0, -1, 1);
-  state.aileron += (rollInput - state.aileron) * Math.min(1, step * 10);
-  state.elevator += (pitchInput - state.elevator) * Math.min(1, step * 10);
-  state.rudder += (yawInput - state.rudder) * Math.min(1, step * 10);
+  const rollIn = clamp(input.roll ?? 0, -1, 1), pitchIn = clamp(input.pitch ?? 0, -1, 1), yawIn = clamp(input.yaw ?? 0, -1, 1);
+  state.aileron += (rollIn - state.aileron) * Math.min(1, step * 10);
+  state.elevator += (pitchIn - state.elevator) * Math.min(1, step * 10);
+  state.rudder += (yawIn - state.rudder) * Math.min(1, step * 10);
 
-  const speedRatio = clamp(state.airspeedKt / airframe.cruiseKt, 0.52, 1.35);
-  state.roll = clamp(state.roll + state.aileron * airframe.rollRate * speedRatio * step, -1.15, 1.15);
-  if (Math.abs(rollInput) < 0.05) state.roll *= Math.max(0, 1 - airframe.wingDihedral * 4.5 * step);
-  state.pitch = clamp(state.pitch + state.elevator * airframe.pitchRate * speedRatio * step, -0.68, 0.74);
-  if (Math.abs(pitchInput) < 0.05) state.pitch += (0.015 - state.pitch) * Math.min(1, step * 0.65);
+  const spdRatio = clamp(state.airspeedKt / airframe.cruiseKt, 0.52, 1.35);
+  state.roll = clamp(state.roll + state.aileron * airframe.rollRate * spdRatio * step, -1.15, 1.15);
+  if (Math.abs(rollIn) < 0.05) state.roll *= Math.max(0, 1 - airframe.wingDihedral * 4.5 * step);
+  state.pitch = clamp(state.pitch + state.elevator * airframe.pitchRate * spdRatio * step, -0.68, 0.74);
+  if (Math.abs(pitchIn) < 0.05) state.pitch += (0.015 - state.pitch) * Math.min(1, step * 0.65);
 
-  const bankTurnRate = Math.sin(state.roll) * 0.64 * clamp(airframe.cruiseKt / Math.max(42, state.airspeedKt), 0.7, 1.3);
-  state.heading = (state.heading + (bankTurnRate + state.rudder * 0.52) * step + Math.PI * 2) % (Math.PI * 2);
+  const bankTurn = Math.sin(state.roll) * 0.64 * clamp(airframe.cruiseKt / Math.max(42, state.airspeedKt), 0.7, 1.3);
+  state.heading = (state.heading + (bankTurn + state.rudder * 0.52) * step + Math.PI * 2) % (Math.PI * 2);
 
-  const cosP = Math.cos(state.pitch), fx = Math.sin(state.heading) * cosP, fy = Math.sin(state.pitch), fz = Math.cos(state.heading) * cosP;
-  const windMps = (weather.windBaseMps ?? 2) + Math.sin(state.x * 0.004 + state.z * 0.003) * (weather.gustMps ?? 0);
-  const windAngle = weather.crosswindAngle ?? 0.9;
-  const windX = Math.sin(windAngle) * windMps + (weather.squallWindX ?? 0);
-  const windZ = Math.cos(windAngle) * windMps + (weather.squallWindZ ?? 0);
+  const cp = Math.cos(state.pitch), fx = Math.sin(state.heading) * cp, fy = Math.sin(state.pitch), fz = Math.cos(state.heading) * cp;
+  const wMps = (weather.windBaseMps ?? 2) + Math.sin(state.x * 0.004 + state.z * 0.003) * (weather.gustMps ?? 0), wAng = weather.crosswindAngle ?? 0.9;
+  const windX = Math.sin(wAng) * wMps + (weather.squallWindX ?? 0), windZ = Math.cos(wAng) * wMps + (weather.squallWindZ ?? 0);
 
   let thermalVy = -(weather.squallDowndraft ?? 0);
   if (world?.thermals?.length) {
@@ -90,24 +61,20 @@ export function stepFlightPhysics(state, input, airframe, weather, world, dt) {
 
   const relVx = state.vx - windX, relVy = state.vy - thermalVy, relVz = state.vz - windZ;
   const airspeedMps = Math.max(6, Math.hypot(relVx, relVy, relVz)), airspeedKt = airspeedMps * KT_PER_MPS;
-  const altitudeFt = Math.max(0, state.y * FT_PER_M), inGe = altitudeFt < GROUND_EFFECT_ALT_FT;
-  const geFactor = inGe ? clamp(1 - altitudeFt / GROUND_EFFECT_ALT_FT, 0, 1) : 0;
+  const altFt = Math.max(0, state.y * FT_PER_M), inGe = altFt < GROUND_EFFECT_ALT_FT, geFactor = inGe ? clamp(1 - altFt / GROUND_EFFECT_ALT_FT, 0, 1) : 0;
   const aoaRad = clamp(state.pitch - Math.asin(clamp(relVy / airspeedMps, -0.95, 0.95)), -0.45, 0.55);
 
-  const mass = airframe.massKg * (weather.massMult ?? 1.0), stallMps = airframe.stallKt / KT_PER_MPS;
-  const flapLift = state.flaps === 30 ? 0.34 : state.flaps === 15 ? 0.18 : 0;
-  const flapDrag = state.flaps === 30 ? 0.036 : state.flaps === 15 ? 0.016 : 0;
-  const q = 0.5 * 1.225 * airspeedMps * airspeedMps, wingArea = 34;
-  const stallDrop = airspeedKt < airframe.stallKt ? clamp((airframe.stallKt - airspeedKt) / 14, 0, 0.65) : 0;
-  const cl = (airframe.liftCoeff * (0.48 + aoaRad * 2.4) + flapLift) * (1 - stallDrop);
-  const liftN = q * wingArea * Math.max(0, cl) * (1 + geFactor * 0.24) * Math.cos(state.roll);
-  const cd = (airframe.dragCoeff + flapDrag + (state.airbrake ? 0.058 : 0) + aoaRad * aoaRad * 0.35) * (1 - geFactor * 0.18);
-  const dragN = q * wingArea * cd, thrustN = state.fuel > 0 ? airframe.thrustMax * (0.14 + state.manifold * 0.92) : 0;
+  const massMult = (weather.massMult ?? 1) * (weather.payloadMassMult ?? 1), dragMult = weather.damageDragMult ?? getDamageDragMult(damage);
+  const mass = airframe.massKg * massMult, stallMps = airframe.stallKt / KT_PER_MPS;
+  const flapL = state.flaps === 30 ? 0.34 : state.flaps === 15 ? 0.18 : 0, flapD = state.flaps === 30 ? 0.036 : state.flaps === 15 ? 0.016 : 0;
+  const q = 0.5 * 1.225 * airspeedMps * airspeedMps, area = 34, stallDrop = airspeedKt < airframe.stallKt ? clamp((airframe.stallKt - airspeedKt) / 14, 0, 0.65) : 0;
+  const cl = (airframe.liftCoeff * (0.48 + aoaRad * 2.4) + flapL) * (1 - stallDrop), liftN = q * area * Math.max(0, cl) * (1 + geFactor * 0.24) * Math.cos(state.roll);
+  const cd = (airframe.dragCoeff + flapD + (state.airbrake ? 0.058 : 0) + aoaRad * aoaRad * 0.35) * (1 - geFactor * 0.18) * dragMult;
+  const dragN = q * area * cd, thrustN = state.fuel > 0 ? airframe.thrustMax * (0.14 + state.manifold * 0.92) : 0;
 
-  const alignRate = clamp(airspeedMps / Math.max(12, stallMps), 0.7, 2.2) * 1.55;
-  const targetVx = fx * airspeedMps + windX * 0.42, targetVz = fz * airspeedMps + windZ * 0.42;
-  state.vx += (((thrustN - dragN) * fx) / mass + (targetVx - state.vx) * alignRate) * step;
-  state.vz += (((thrustN - dragN) * fz) / mass + (targetVz - state.vz) * alignRate) * step;
+  const align = clamp(airspeedMps / Math.max(12, stallMps), 0.7, 2.2) * 1.55;
+  state.vx += (((thrustN - dragN) * fx) / mass + (fx * airspeedMps + windX * 0.42 - state.vx) * align) * step;
+  state.vz += (((thrustN - dragN) * fz) / mass + (fz * airspeedMps + windZ * 0.42 - state.vz) * align) * step;
   state.vy += ((liftN + thrustN * fy - dragN * fy) / mass - GRAVITY + (thermalVy - state.vy * 0.35) * 0.85) * step;
   if (state.y > 680 && state.vy > 0) state.vy *= 0.92;
   state.x += state.vx * step; state.y = Math.max(0.4, state.y + state.vy * step); state.z += state.vz * step;
@@ -123,23 +90,23 @@ export function stepFlightPhysics(state, input, airframe, weather, world, dt) {
   state.overspeedWarning = state.airspeedKt > airframe.redlineKt;
 
   const baseBurn = 0.28 * airframe.burnRate * (0.28 + state.manifold * 0.88);
-  const altMult = state.inGroundEffect ? 0.72 : state.altitudeFt > HIGH_ALT_PENALTY_FT ? 1 + Math.min(0.24, (state.altitudeFt - HIGH_ALT_PENALTY_FT) / 2200) : 1.0;
-  const burnPerSec = baseBurn * altMult;
+  const altMult = state.inGroundEffect ? 0.72 : state.altitudeFt > HIGH_ALT_PENALTY_FT ? 1 + Math.min(0.24, (state.altitudeFt - HIGH_ALT_PENALTY_FT) / 2200) : 1;
+  const burnPerSec = baseBurn * altMult * massMult;
   if (state.inGroundEffect) state.fuelSavedInGe += baseBurn * 0.28 * step;
   state.fuelBurnPerSec = burnPerSec; state.fuel = Math.max(0, state.fuel - burnPerSec * step);
   state.fuelPct = (state.fuel / airframe.fuelCap) * 100; state.fuelBingo = state.fuelPct <= 30;
   return state;
 }
 
-export function computeFuelRangeM(aircraft, airframe, weather) {
+export function computeFuelRangeM(aircraft, airframe, weather, damage = null) {
   const baseBurn = 0.28 * airframe.burnRate * (0.28 + (aircraft.manifold ?? 0.6) * 0.88);
-  const altMult = aircraft.inGroundEffect
-    ? 0.72
-    : (aircraft.altitudeFt ?? 150) > HIGH_ALT_PENALTY_FT
-      ? 1 + Math.min(0.24, (aircraft.altitudeFt - HIGH_ALT_PENALTY_FT) / 2200)
-      : 1.0;
-  const burn = Math.max(0.06, baseBurn * altMult * (weather?.massMult ?? 1));
-  const windPenalty = Math.max(0.75, 1 - (weather?.windBaseMps ?? 2) * 0.012);
-  const speed = Math.max(18, aircraft.airspeedMps || airframe.cruiseKt / KT_PER_MPS) * windPenalty;
+  const altMult = aircraft.inGroundEffect ? 0.72 : (aircraft.altitudeFt ?? 150) > HIGH_ALT_PENALTY_FT ? 1 + Math.min(0.24, (aircraft.altitudeFt - HIGH_ALT_PENALTY_FT) / 2200) : 1;
+  const massMult = (weather?.massMult ?? 1) * (weather?.payloadMassMult ?? 1), dragMult = weather?.damageDragMult ?? getDamageDragMult(damage);
+  const burn = Math.max(0.06, baseBurn * altMult * massMult), windPenalty = Math.max(0.75, 1 - (weather?.windBaseMps ?? 2) * 0.012);
+  const speed = Math.max(18, aircraft.airspeedMps || airframe.cruiseKt / KT_PER_MPS) * (windPenalty / Math.sqrt(dragMult));
   return (aircraft.fuel / burn) * speed;
+}
+export function computeCruiseRangesKm(aircraft, airframe, weather, damage = null) {
+  const r = (manifold, inGe) => computeFuelRangeM({ ...aircraft, manifold, inGroundEffect: inGe, altitudeFt: inGe ? 70 : 280 }, airframe, weather, damage) / 1000;
+  return { full: r(1, false), eco: r(0.62, false), ge: r(0.62, true) };
 }
